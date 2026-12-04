@@ -21,6 +21,7 @@
       <div><p class="eyebrow">从资料，到清楚的内容</p><h1 id="page-title">先把重点，整理好。</h1><p class="intro-copy">上传一份资料，让知象提炼重点。你可以逐条核对、修改，再确认保留的内容。</p></div>
       <ol class="progress" aria-label="当前流程"><li id="progress-upload" class="active"><span>01</span>上传资料</li><li id="progress-distill"><span>02</span>提炼重点</li><li id="progress-confirm"><span>03</span>确认内容</li></ol>
     </section>
+    <section id="model-setup" class="model-setup" hidden aria-labelledby="model-setup-title"><div><h2 id="model-setup-title">首次使用，先配置自己的模型 Key</h2><p>打开设置，粘贴 DeepSeek Key 并保存，再回来上传资料。配音可稍后配置，保存本身不扣费。</p></div><a class="button primary" href="/zhiframe/settings">去配置 DeepSeek Key</a></section>
     <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
     <div class="layout">
       <aside class="sidebar" aria-label="资料管理">
@@ -50,7 +51,7 @@
           <div class="project-heading"><div class="project-heading-copy"><p id="project-filename" class="filename"></p><h2 id="project-title">资料已准备好</h2><p id="project-meta" class="muted small"></p></div><div class="project-tools"><span id="project-status" class="status-tag"></span><button id="open-source" class="text-button" type="button" aria-controls="source-panel" aria-expanded="false">查看原文 ↗</button></div></div>
           <div id="project-warnings" class="warnings" hidden></div>
           <div id="project-error" class="inline-error" role="alert" hidden></div>
-          <section id="distill-panel" class="distill-panel" aria-labelledby="distill-title"><div><span class="small-label">下一步</span><h3 id="distill-title">让知象提炼重点</h3><p id="distill-description">提炼后，你可以检查每条内容的原文依据，再进行编辑。</p></div><button id="distill" class="button primary" type="button">提炼重点 <span aria-hidden="true">→</span></button></section>
+          <section id="distill-panel" class="distill-panel" aria-labelledby="distill-title"><div><span class="small-label">下一步</span><h3 id="distill-title">让知象提炼重点</h3><p id="distill-description">提炼后，你可以检查每条内容的原文依据，再进行编辑。</p><a id="configure-model" class="button secondary" href="/zhiframe/settings" hidden>去配置 DeepSeek Key</a></div><button id="distill" class="button primary" type="button">提炼重点 <span aria-hidden="true">→</span></button></section>
           <div id="busy-state" class="busy-state" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span><div><strong>知象正在整理这份资料</strong><p>正在提炼重点并核对原文依据，可以保留页面等待。离开后也能从最近资料继续。</p></div></div>
           <section id="draft-panel" class="draft-panel" aria-labelledby="draft-heading" hidden>
             <div class="section-header draft-heading"><div><p class="small-label">可编辑内容</p><h3 id="draft-heading">把重点，改成你想保留的样子</h3></div><span id="save-state" class="save-state" aria-live="polite"></span></div>

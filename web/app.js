@@ -65,6 +65,8 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     $('file-input').disabled = Boolean(state.operation);
     $('choose-file').firstChild.textContent = state.operation === 'upload' ? '正在读取… ' : '选择资料 ';
     $('distill').disabled = locked || !p || !modelReady();
+    $('configure-model').hidden = modelReady();
+    $('model-setup').hidden = !state.config || modelReady();
     $('save-draft').disabled = locked || !p?.draft || !state.dirty;
     $('confirm-draft').disabled = locked || !p?.draft || state.dirty || p.status === 'confirmed';
     document.querySelectorAll('#draft-form input, #draft-form textarea').forEach(input => { input.disabled = locked; });
@@ -86,7 +88,7 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     if (p && p.status !== 'distilling') {
       $('distill-description').textContent = modelReady()
         ? '提炼后，你可以检查每条内容的原文依据，再进行编辑。'
-        : '资料已读取。提炼服务尚未连接，连接后即可继续；你的资料会保留在这里。';
+        : '资料已读取。请先配置你自己的 DeepSeek API Key，再开始提炼；资料会保留在本机。';
     }
     renderReview();
   }
@@ -94,7 +96,7 @@ const { createMindmapPreview } = await import(mindmapModule.href);
   function renderConfig() {
     const ready = modelReady();
     $('model-status').className = 'model-status ' + (ready ? 'ready' : 'offline');
-    $('model-status').lastElementChild.textContent = ready ? 'DeepSeek 已配置' : 'DeepSeek 待配置';
+    $('model-status').lastElementChild.textContent = ready ? 'DeepSeek 已配置 · 未联网验证' : 'DeepSeek 待配置';
     updateActions();
   }
   async function loadConfig() {
