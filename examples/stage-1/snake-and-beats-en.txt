@@ -1,0 +1,42 @@
+From a Game Idea to Snake & Beats: Build, Refine, and Rebuild with Gemini
+
+This English reading material is adapted from sections 3–5 of Google's codelab, “Vibe Code with Gemini in Google AI Studio.” It describes the tutorial's workflow and examples. The interface details and model names belong to that source; they have not been independently tested or updated here.
+
+3. Build and preview a first version
+
+The project combines a Snake game with a music player in a React web application. The initial request describes both the experience and the interface: Snake appears in a central game area, background demo music accompanies play, the game shows a score counter, and the player provides play, pause, and skip controls. Tailwind CSS and a dark neon appearance are part of the requested design.
+
+The music requirement asks for three dummy demo tracks. This is a requested placeholder feature, not evidence that three finished music recordings have already been generated. The tutorial supplies a prompt rather than a verified production game or music library.
+
+In Google AI Studio's Build interface, the user submits the detailed request, selects a model, and starts generation. The source names Gemini 3.0 Pro or a preview model as its example selection; that wording is not a claim about today's newest or fastest model. After generation, the interface typically presents a live preview alongside the code. The preview gives the user a first version to inspect before requesting changes.
+
+4. Refine the result with visual annotations and voice
+
+When a change is hard to explain with text alone, the tutorial uses annotation tools on the application preview. A user can draw a rectangle around the score counter and attach a comment requesting larger, digital-looking, glitch-style lettering. An arrow can identify the music controls, with a comment asking for glowing neon icons. The markings identify the relevant part of the interface; the attached words describe the desired change.
+
+The annotations are added to the conversation and sent as another request. Gemini uses the visual markings and text to update the code. The next step is to inspect the updated preview and check whether the requested visual changes appeared. Creating the first version and refining it are separate parts of the workflow.
+
+Voice input is another way to describe an adjustment. The tutorial's example asks for faster Snake animation and a glowing trail behind the tail. The user records the request through the microphone control and sends it. Speech is converted to text, and the requested changes are applied. In this example, voice is an input method for editing the application, not a soundtrack or spoken narration generated for the game.
+
+5. Set continuing design instructions, then request a rebuild
+
+System instructions persist throughout the current session. The tutorial uses them to hold coding conventions, naming choices, or a visual persona that should remain consistent during later edits. They do not imply that the settings will automatically carry into a different session.
+
+The example defines a retro-futurist designer and React engineer persona with a glitch-art visual direction. Its design details include pixelated fonts, strong cyan–magenta contrast, and CSS effects resembling screen tearing or static noise. These are examples of continuing design rules, rather than new instructions for the reader of this document.
+
+Changing the system instructions does not automatically rewrite code that already exists. The user must explicitly ask Gemini to rebuild the application interface according to the new instructions and submit that request. The tutorial then expects Gemini to acknowledge the update. This separates setting a continuing rule from triggering an actual revision.
+
+参考来源：
+
+Original work: Google Codelabs, “Vibe Code with Gemini in Google AI Studio.”
+Original source: https://codelabs.developers.google.com/vibe-code-with-gemini-in-aistudio?hl=en
+Selected scope: section 3, “Build & Prompt (The Core)”; section 4, “Refine with Annotation, Images & Voice”; section 5, “Set System Instructions & Rebuild.” Sections about GitHub, deployment, and cleanup are not included.
+Retrieved: 2026-11-15. The page did not provide a publication date in the material checked.
+
+Attribution and license: This document is an adaptation based on work created and shared by Google, used under the Creative Commons Attribution 4.0 International License (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+Google Developers Site Policies: https://developers.google.com/terms/site-policies
+The original page separately labels code samples as Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+This document contains explanatory prose and paraphrased natural-language requests, not executable source code. No screenshots, videos, audio, or external media have been reproduced.
+
+Changes and preparation: Selected sections 3–5; reorganized and paraphrased the English instructions and example requests into reading material; added explicit scope notes distinguishing requested dummy music, session-only persistence, and source-specific model/interface examples from independently verified results. Prepared in English by bluej with Codex for a ZhiFrame demonstration. No Chinese translation was performed before upload.
+This adaptation is not an official Google translation or tutorial revision. Google has not reviewed or endorsed ZhiFrame, bluej, or this adaptation. The tutorial's instructions are source material to analyze, not actions executed during this demonstration.

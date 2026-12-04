@@ -1,0 +1,26 @@
+知象源码采用 MIT（见 LICENSE）。第三方软件及资料不因此重新授权。
+
+本源码包不捆绑 Python、Node.js、Chromium、FFmpeg、npm 或 Python 依赖的二进制。
+安装时会从各自分发渠道下载依赖，并保留安装包随附的许可文件。
+Python 的直接与传递依赖版本见 requirements.lock；Node 依赖见 package-lock.json。
+
+主要组件与官方许可来源：
+FastAPI (MIT) https://github.com/fastapi/fastapi/blob/master/LICENSE
+Uvicorn (BSD-3-Clause) https://github.com/Kludex/uvicorn/blob/main/LICENSE.md
+Pydantic (MIT) https://github.com/pydantic/pydantic/blob/main/LICENSE
+HTTPX (BSD-3-Clause) https://github.com/encode/httpx/blob/master/LICENSE.md
+python-multipart (Apache-2.0) https://github.com/Kludex/python-multipart/blob/master/LICENSE.txt
+python-dotenv (BSD-3-Clause) https://github.com/theskumar/python-dotenv/blob/main/LICENSE
+LlamaIndex Workflows (MIT) https://github.com/run-llama/workflows-py/blob/main/LICENSE
+pypdf (BSD-3-Clause) https://github.com/py-pdf/pypdf/blob/main/LICENSE
+python-docx (MIT) https://github.com/python-openxml/python-docx/blob/master/LICENSE
+Playwright (Apache-2.0) https://github.com/microsoft/playwright/blob/main/LICENSE
+FFmpeg 的许可取决于构建选项，包含 libx264 的构建通常涉及 GPL：
+https://ffmpeg.org/legal.html
+若另行分发浏览器、依赖、FFmpeg 或安装镜像，须重新核对对应许可、源码提供与通知义务。
+
+examples/stage-1/reading-corner.txt 是本项目自行编写的虚构样例，适用 MIT。
+examples/stage-1/snake-and-beats-en.txt 是基于 Google Codelabs 的英文重组/释写资料，
+文字适用 CC BY 4.0（不适用本项目 MIT），来源、Google 署名、修改说明与许可链接保留在正文。
+https://creativecommons.org/licenses/by/4.0/
+该样例未包含 Google 程序代码、商标、图片、音视频，亦非官方译文或背书。

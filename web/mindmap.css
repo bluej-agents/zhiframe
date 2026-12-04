@@ -1,0 +1,9 @@
+:root{color-scheme:dark;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10271f}
+.mindmap-film{position:relative;width:1280px;height:720px;overflow:hidden;background:radial-gradient(ellipse at 38% 44%,#234c38 0,transparent 58%),#10271f;color:#f2f4e9}
+.mindmap-film:before{content:"";position:absolute;inset:0;background-image:radial-gradient(#9fb3a2 0.7px,transparent .8px);background-size:24px 24px;opacity:.08;pointer-events:none}
+.mindmap-top{position:absolute;top:35px;left:55px;right:55px;display:flex;align-items:center;justify-content:space-between;color:#a8c5b1;font-size:16px;letter-spacing:.08em}
+.mindmap-brand{font-size:29px;font-weight:730;letter-spacing:.15em;color:#d1ebbf}.mindmap-stage{position:absolute;inset:0;width:1280px;height:720px}
+.mindmap-stage text{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}.mindmap-root-title{font-size:32px;font-weight:650;fill:#f0f4e7;letter-spacing:.03em}.mindmap-root-note{font-size:17px;fill:#a1c0a7;letter-spacing:.06em}
+.mindmap-branch-label{font-size:30px;font-weight:620}.mindmap-leaf-label{font-size:26px;font-weight:550;fill:#edf2e7}.mindmap-detail{font-size:17px;fill:#9eb9a7}.mindmap-edge{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.mindmap-bottom{position:absolute;left:55px;bottom:29px;color:#9db9a7;font-size:15px}.mindmap-bottom span{margin-left:20px;padding-left:20px;border-left:1px solid #4e6f59;color:#d4e7c5;font-size:16px}.mindmap-time{position:absolute;bottom:29px;right:55px;color:#9db9a7;font-size:14px;font-variant-numeric:tabular-nums}

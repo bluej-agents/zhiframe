@@ -1,0 +1,12 @@
+:root{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#e8f1e9;background:#10231d}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}
+.flow-film{width:1280px;height:720px;position:relative;background:radial-gradient(ellipse at 60% 0,#234438,transparent 70%),#10231d;overflow:hidden;padding:35px 56px}
+.flow-top{display:flex;justify-content:space-between;align-items:center;color:#b8d5c2;font-size:17px;letter-spacing:.1em}
+.flow-brand{font-size:29px;font-weight:750;color:#c6efd2;letter-spacing:.17em}.flow-heading{font-size:36px;font-weight:700;line-height:1.3;margin:17px 0 0;max-width:1100px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.flow-subtitle{font-size:16px;color:#adc9b8;margin:7px 0 0}.flow-map{display:block;width:1168px;height:363px;overflow:visible;margin-top:10px}
+.flow-node-title{font-size:23px;fill:#dcece2;font-weight:600}.flow-node-number{font-size:16px;fill:#a6c6b3}.flow-node{--tone:#b7ebc8;color:var(--tone)}
+.flow-node:nth-of-type(3n+2){--tone:#9fd4df}.flow-node:nth-of-type(3n){--tone:#f0d39e}.flow-node .outline{stroke:#426354;fill:#18372a}.flow-node.is-active .outline{stroke:var(--tone);fill:#254838}.flow-node.is-active .flow-node-title{fill:#fff8e8}
+.flow-route{stroke:#476759;fill:none;stroke-width:2;stroke-dasharray:4 7}.flow-route-done{stroke:#b7ebc8;fill:none;stroke-width:3}
+.flow-illustration{fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}.flow-illustration .fill{fill:currentColor;stroke:none}.flow-progress{position:absolute;bottom:0;height:4px;left:0;background:#b7ebc8}
+.flow-caption{position:absolute;left:70px;right:70px;bottom:49px;min-height:100px;padding:20px 25px 0;border-top:1px solid #527261;text-align:center;display:flex;align-items:center;justify-content:center;font-size:31px;line-height:1.5;font-weight:550;white-space:pre-line}
+.flow-credit{position:absolute;bottom:19px;left:56px;color:#9cbdab;font-size:14px}.flow-index{position:absolute;bottom:19px;right:56px;color:#b5cbbd;font-size:14px;font-variant-numeric:tabular-nums}

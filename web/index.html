@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>知象 · 从资料到讲解动画</title>
+  <link rel="stylesheet" href="/zhiframe/static/app.css">
+  <link rel="stylesheet" href="/zhiframe/static/mindmap-preview.css">
+  <link rel="stylesheet" href="/zhiframe/static/knowledge-map.css">
+  <link rel="stylesheet" href="/zhiframe/static/creation.css">
+</head>
+<body>
+  <a class="skip-link" href="#workspace">跳到内容</a>
+  <header class="site-header">
+    <a class="brand" href="/zhiframe/" aria-label="知象首页"><span class="brand-symbol" aria-hidden="true"><span></span><span></span><span></span></span><span>知象</span></a>
+    <div class="header-meta"><a class="settings-entry" href="/zhiframe/settings" aria-label="模型与配音设置">设置</a><span class="preview-label">开发预览</span><span class="model-status" id="model-status" role="status"><i aria-hidden="true"></i><span>正在连接</span></span></div>
+  </header>
+  <main class="shell">
+    <section class="intro" aria-labelledby="page-title">
+      <div><p class="eyebrow">从资料，到清楚的内容</p><h1 id="page-title">先把重点，整理好。</h1><p class="intro-copy">上传一份资料，让知象提炼重点。你可以逐条核对、修改，再确认保留的内容。</p></div>
+      <ol class="progress" aria-label="当前流程"><li id="progress-upload" class="active"><span>01</span>上传资料</li><li id="progress-distill"><span>02</span>提炼重点</li><li id="progress-confirm"><span>03</span>确认内容</li></ol>
+    </section>
+    <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+    <div class="layout">
+      <aside class="sidebar" aria-label="资料管理">
+        <section id="project-switcher" class="project-switcher" hidden><label for="recent-select">切换资料</label><select id="recent-select" class="recent-select" aria-label="切换最近资料"></select></section>
+        <section class="upload-card" aria-labelledby="upload-title">
+          <div class="upload-card-heading"><div class="card-eyebrow">添加资料</div><button id="new-project" class="text-button" type="button">新建资料</button></div><h2 id="upload-title">一份资料，一个开始</h2>
+          <div id="drop-zone" class="drop-zone">
+            <svg class="upload-art" viewBox="0 0 120 104" aria-hidden="true"><path d="M31 20H82Q88 20 88 26V87Q88 93 82 93H31Q25 93 25 87V26Q25 20 31 20Z" fill="#d7e5e9" stroke="#b4c9bd" stroke-width="1.5"/><path d="M39 11H73L97 35V79Q97 86 90 86H39Q32 86 32 79V18Q32 11 39 11Z" fill="#fffefa" stroke="#95ae98" stroke-width="1.5"/><path d="M73 12V28Q73 35 80 35H96" fill="#e8eee0" stroke="#95ae98" stroke-width="1.5"/><path d="M46 37H64M46 49H81M46 60H77M46 71H67" stroke="#9db691" stroke-width="3" stroke-linecap="round"/><circle cx="91" cy="79" r="20" fill="#244e40" stroke="#fffefa" stroke-width="3"/><path d="M91 88V70M84 77L91 70L98 77" stroke="#fffefa" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <p id="upload-prompt">拖入资料，或选择文件</p>
+            <button class="button primary" id="choose-file" type="button">选择资料 <span aria-hidden="true">↗</span></button>
+            <input class="visually-hidden" id="file-input" type="file" accept=".pdf,.docx,.txt" aria-label="选择 PDF、Word DOCX 或 TXT 资料">
+            <div class="file-types" aria-hidden="true"><span>PDF</span><span>Word</span><span>TXT</span></div>
+          </div>
+          <p class="upload-help">单份不超过 8 MB。Word 暂支持 .docx；PDF 需要可选中的文字。</p>
+          <a class="sample-download" href="/zhiframe/api/demo-source" download>下载演示资料 ↙</a>
+          <details class="limits"><summary>查看当前支持范围</summary><p>PDF 最多 100 页，提取文字不超过 8 万字。暂不支持扫描件识别、旧版 .doc 或批量上传。</p></details>
+        </section>
+        <section id="draft-directory" class="draft-directory" aria-labelledby="directory-title" hidden><div class="section-header"><h2 id="directory-title">内容目录</h2><span id="directory-count" class="muted small"></span></div><nav id="draft-navigation" aria-label="提炼内容目录"></nav><p class="directory-hint">逐条查看与修改，切换不会丢失未保存内容。</p></section>
+        <section class="recent-card" aria-labelledby="recent-title"><div class="section-header"><h2 id="recent-title">最近的资料</h2><button id="refresh-projects" class="text-button" type="button" aria-label="刷新最近的资料">刷新</button></div><div id="recent-projects" class="recent-projects"><p class="muted small">正在读取…</p></div></section>
+      </aside>
+      <section id="workspace" class="workspace" tabindex="-1" aria-label="资料与提炼内容">
+        <div id="empty-state" class="empty-state">
+          <div class="empty-illustration" aria-hidden="true"><span class="paper-back"></span><span class="paper-front"><i></i><i></i><i></i><b></b></span><span class="empty-dot"></span></div>
+          <p class="card-eyebrow">内容从这里开始</p><h2>上传你的第一份资料</h2><p>知象会先读取资料，再帮你提炼内容。<br>每一条重点，都可以回到原文核对。</p>
+        </div>
+        <div id="project-view" hidden>
+          <div class="project-heading"><div class="project-heading-copy"><p id="project-filename" class="filename"></p><h2 id="project-title">资料已准备好</h2><p id="project-meta" class="muted small"></p></div><div class="project-tools"><span id="project-status" class="status-tag"></span><button id="open-source" class="text-button" type="button" aria-controls="source-panel" aria-expanded="false">查看原文 ↗</button></div></div>
+          <div id="project-warnings" class="warnings" hidden></div>
+          <div id="project-error" class="inline-error" role="alert" hidden></div>
+          <section id="distill-panel" class="distill-panel" aria-labelledby="distill-title"><div><span class="small-label">下一步</span><h3 id="distill-title">让知象提炼重点</h3><p id="distill-description">提炼后，你可以检查每条内容的原文依据，再进行编辑。</p></div><button id="distill" class="button primary" type="button">提炼重点 <span aria-hidden="true">→</span></button></section>
+          <div id="busy-state" class="busy-state" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span><div><strong>知象正在整理这份资料</strong><p>正在提炼重点并核对原文依据，可以保留页面等待。离开后也能从最近资料继续。</p></div></div>
+          <section id="draft-panel" class="draft-panel" aria-labelledby="draft-heading" hidden>
+            <div class="section-header draft-heading"><div><p class="small-label">可编辑内容</p><h3 id="draft-heading">把重点，改成你想保留的样子</h3></div><span id="save-state" class="save-state" aria-live="polite"></span></div>
+            <form id="draft-form" novalidate>
+              <div id="draft-overview" class="editor-page" role="region" aria-label="标题与概述">
+              <div class="field"><label for="draft-title">内容标题</label><input id="draft-title" name="title" maxlength="160" required autocomplete="off"></div>
+              <div class="field"><label for="draft-summary">整体概述</label><textarea id="draft-summary" name="summary" maxlength="1400" rows="3" required></textarea></div>
+              </div>
+              <div id="draft-sections" class="draft-sections"></div>
+              <section id="content-review" class="content-review" aria-labelledby="content-review-heading">
+                <div class="content-review-heading"><div><p class="small-label">对照上传原文</p><h4 id="content-review-heading">再核对一遍，意思有没有变</h4></div><button class="button secondary" id="review-draft" type="button">核对内容</button></div>
+                <p id="review-help" class="review-help" role="status" aria-live="polite"></p>
+                <div id="review-busy" class="review-busy" role="status" hidden><span class="spinner" aria-hidden="true"></span><span>正在对照原文。你可以继续编辑，修改后需要重新核对。</span></div>
+                <div id="review-error" class="inline-error" role="alert" hidden></div>
+                <p id="review-summary" class="review-summary" hidden></p>
+                <div id="review-results" class="review-results" hidden></div>
+                <p class="review-scope">仅核对与上传原文的一致性，不验证原文事实。模型也可能漏判，请人工确认。</p>
+              </section>
+              <div class="editor-pager"><button id="editor-previous" class="text-button" type="button">← 上一项</button><span id="editor-position" class="muted small" role="status"></span><button id="editor-next" class="text-button" type="button">下一项 →</button></div>
+              <div id="confirmed-note" class="confirmed-note" hidden><span aria-hidden="true">✓</span><div><strong>这份内容已确认</strong><p>先看这份资料的思维导图；已准备配音的资料可在预览中生成并下载动画。独立制作页保留贪吃蛇完整示例。</p><button id="open-mindmap" class="button primary" type="button">预览这份资料的思维导图 →</button><button id="open-groups" class="button secondary" type="button">预览知识分组 →</button><button id="open-creation" class="button secondary" type="button">讲解文案与无配音导出 →</button><a class="button secondary" href="/zhiframe/studio-preview">查看新版制作页 →</a><button id="open-preview" class="button secondary" type="button">预览知识卡片 <span aria-hidden="true">→</span></button><p id="preview-error" role="alert" hidden></p></div></div>
+              <div class="editor-actions"><p id="editor-help">先保存修改，再确认这份内容。</p><div><button class="button secondary" id="save-draft" type="submit">保存修改</button><button class="button primary" id="confirm-draft" type="button">确认内容 <span aria-hidden="true">✓</span></button></div></div>
+            </form>
+          </section>
+        </div>
+      </section>
+      <aside id="source-panel" class="source-panel" aria-label="原文核对" hidden><header class="source-panel-header"><div><p class="small-label">对照资料</p><h2>原文核对</h2></div><button id="close-source" class="text-button" type="button">返回编辑 ×</button></header><p class="source-panel-hint">点击重点中的依据，定位对应原文。</p><details id="source-details" class="source-details" open><summary><span>查看原始资料</span><span id="source-count" class="muted small"></span></summary><div id="source-units" class="source-units" tabindex="0" aria-label="原始资料正文"></div></details></aside>
+    </div>
+    <footer class="site-footer"><span>知象 · 资料提炼与确认</span><span>你的修改会保存在当前开发环境中</span></footer>
+  </main>
+  <dialog id="animation-preview" class="animation-preview" aria-labelledby="preview-title">
+    <header class="preview-header">
+      <div><h2 id="preview-title">知识卡片</h2><p>讲解动画预览 · 无配音</p></div>
+      <button id="close-preview" class="button secondary" type="button" autofocus>关闭</button>
+    </header>
+    <div class="preview-stage">
+      <div id="preview-scene" class="preview-scene" tabindex="0" role="region" aria-label="当前场景内容"></div>
+    </div>
+    <div class="preview-controls">
+      <div class="preview-transport" role="group" aria-label="播放控制">
+        <button id="preview-previous" class="button secondary" type="button">上一幕</button>
+        <button id="preview-play" class="button primary" type="button">播放</button>
+        <button id="preview-next" class="button secondary" type="button">下一幕</button>
+      </div>
+      <label class="preview-picker" for="preview-picker">场景 <select id="preview-picker"></select></label>
+    </div>
+    <progress id="preview-progress" class="preview-progress" aria-label="场景进度"></progress>
+  </dialog>
+  <dialog id="mindmap-preview" class="mindmap-dialog" aria-labelledby="mindmap-heading">
+    <header class="mindmap-header"><div><p class="eyebrow">当前确认内容 · 思维导图</p><h2 id="mindmap-heading">这份资料的思维导图</h2></div><button data-map="close" type="button" class="button secondary" autofocus>关闭</button></header>
+    <p class="mindmap-explanation">从主题出发，逐条展开已确认的重点。连线表示内容归属与原有顺序；播放时长按阅读节奏估算。</p>
+    <p data-map="status" class="mindmap-status" role="status" aria-live="polite"></p>
+    <div class="mindmap-workspace">
+      <section class="mindmap-board" aria-label="内容全图"><div class="mindmap-board-top"><span>知象</span><span data-map="count"></span></div><div data-map="canvas" class="mindmap-canvas"></div><p class="mindmap-board-hint">点击分支，查看完整内容与原文依据</p></section>
+      <aside data-map="detail" class="mindmap-detail" tabindex="0" aria-label="当前重点的完整内容"></aside>
+    </div>
+    <div class="mindmap-controls"><button data-map="play" class="button primary" type="button">播放</button><button data-map="restart" class="button secondary" type="button">从头播放</button><button data-map="overview" class="button secondary" type="button">查看全图</button><label class="visually-hidden" for="mindmap-seek">思维导图播放位置</label><input data-map="seek" id="mindmap-seek" type="range" min="0" max="1" value="0" step="0.05"><span data-map="clock" class="mindmap-clock"></span></div>
+    <footer class="mindmap-scope">已确认的正文与依据完整保留在内容区。上方为无声结构预览；配音动画可在下方制作和查看。</footer>
+    <section class="project-video" aria-labelledby="project-video-heading">
+      <div class="project-video-heading"><div><p class="eyebrow">让这份资料，也能听懂</p><h3 id="project-video-heading">配音动画</h3></div><span class="status-tag">温润男声</span></div>
+      <p data-video="notice" role="status">正在检查配音是否准备好…</p>
+      <button data-video="generate" class="button primary" type="button" disabled>检查制作条件…</button>
+      <button data-video="redo" class="button secondary" type="button" hidden>重新制作</button>
+      <p data-video="redo-help" class="muted small" hidden>使用现有配音重新绘制画面，不再消耗语音积分。</p>
+      <div data-video="progress" class="project-video-progress" hidden><p data-video="phase" role="status" aria-live="polite"></p><progress data-video="frames" max="1" value="0" aria-label="实际绘制帧进度"></progress><span data-video="frame-count"></span></div>
+      <p data-video="error" class="inline-error" role="alert" hidden></p>
+      <div data-video="result" class="project-video-result" hidden><video data-video="player" controls playsinline preload="metadata" aria-label="这份资料的温润男声思维导图动画"></video><a data-video="download" class="button primary" download>下载配音动画 MP4 ↓</a></div>
+    </section>
+  </dialog>
+  <dialog id="knowledge-map" class="knowledge-map" aria-labelledby="knowledge-title">
+    <header class="knowledge-header"><div><p class="eyebrow">主题 → 知识分组 → 确认重点</p><h2 id="knowledge-title">知识分组</h2></div><button data-knowledge="close" class="button secondary" type="button" autofocus>关闭</button></header>
+    <p class="knowledge-boundary">分组建议 · 待你核对。连线表示归属，不表示因果或先后；确认正文和原文依据保持完整。</p>
+    <div class="knowledge-toolbar"><button data-knowledge="generate" class="button primary" type="button" disabled>正在检查分组…</button><span data-knowledge="status" role="status" aria-live="polite"></span></div>
+    <p data-knowledge="error" class="inline-error" role="alert" hidden></p>
+    <div data-knowledge="result" class="knowledge-workspace" hidden><section class="knowledge-board" aria-label="有层次的思维导图"><div class="knowledge-board-heading"><span>知象</span><span data-knowledge="count"></span></div><div data-knowledge="canvas" class="knowledge-canvas" tabindex="0" aria-label="可滚动的知识分组全图"></div><div class="knowledge-transport"><button data-knowledge="play" class="button secondary" type="button">播放展开</button><button data-knowledge="all" class="button secondary" type="button">查看全图</button><span>点击分组看理由，点击重点看全文</span></div></section><aside data-knowledge="detail" class="knowledge-detail" tabindex="0" aria-label="分组理由与原文依据"></aside></div>
+    <p class="knowledge-footnote">这里只预览内容结构，不生成配音或视频。首次整理会调用DeepSeek；已有结果可直接查看。</p>
+  </dialog>
+  <dialog id="creation-dialog" class="creation-dialog" aria-labelledby="creation-title"><header class="creation-header"><div><p class="eyebrow">讲解方式，由你决定</p><h2 id="creation-title">讲解文案与无配音导出</h2></div><button data-create="close" class="button secondary" type="button" autofocus>关闭</button></header>
+  <p data-create="status" role="status" aria-live="polite"></p><p data-create="error" class="inline-error" role="alert" hidden></p>
+  <fieldset class="creation-modes"><legend>这次想怎么讲解？</legend><label><input type="radio" name="creation-mode" value="silent"><span><strong>无配音动画</strong><small>保留字幕，直接导出画面</small></span></label><label><input type="radio" name="creation-mode" value="self" checked><span><strong>我自己配音</strong><small>准备文案，自己录制</small></span></label><label><input type="radio" name="creation-mode" value="ai"><span><strong>AI 配音设置</strong><small>配置自己的 Key 并试听</small></span></label></fieldset>
+  <section data-create="script-panel"><div class="creation-section-heading"><h3>讲解文案</h3><span data-create="save-state"></span></div><p>按确认内容整理，保留全部重点，不额外调用模型。你可以修改措辞、保存到本机或下载后照着录。</p><label class="visually-hidden" for="narration-text">可编辑的讲解文案</label><textarea id="narration-text" data-create="text" rows="12" maxlength="60000"></textarea><div class="creation-script-actions"><button data-create="save" class="button secondary" type="button" disabled>保存文案</button><button data-create="download-text" class="button primary" type="button" disabled>下载讲解文案 TXT ↓</button><span data-create="characters"></span></div><p class="creation-help">文案修改只保存在这里，不改确认稿、字幕或动画时长。需要内容一致时，请返回编辑正文并重新确认。</p></section>
+  <section data-create="ai-panel" class="creation-ai" hidden><h3>使用你自己的 AI 配音</h3><p>先在设置页保存 MiniMax Key、音色和语速，明确确认费用后可生成一段短句试听。</p><a href="/zhiframe/settings" class="button primary">打开模型与配音设置 →</a><p>新版完整动画的在线配音尚未接入。已有导入音轨仍从原思维导图预览制作；这里不会自动生成或扣费。</p></section>
+  <section data-create="export-panel" class="creation-export"><h3>导出无配音动画</h3><p>使用确认稿生成顺序思维导图与字幕，无需语音 Key。按阅读节奏估时，不会自动对齐你之后录制的声音；当前不导出知识分组版动画。</p><button data-create="generate" class="button primary" type="button" disabled>正在检查导出条件…</button><button data-create="redo" class="button secondary" type="button" hidden>重新导出</button><div data-create="progress" class="creation-progress" hidden><p data-create="phase" role="status"></p><progress data-create="frames" value="0" max="1" aria-label="无配音动画实际帧进度"></progress><span data-create="frame-count"></span></div><div data-create="result" hidden><video data-create="player" controls playsinline preload="metadata" aria-label="无配音思维导图动画"></video><a data-create="download-video" class="button primary" download>下载无配音动画 MP4 ↓</a></div></section></dialog>
+  <script type="module" src="/zhiframe/static/app.js"></script>
+</body>
+</html>
