@@ -33,7 +33,7 @@ class ContentSection(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid4()), min_length=1, max_length=80)
     title: str = Field(min_length=1, max_length=120)
     body: str = Field(min_length=1, max_length=1800)
-    evidence: list[Evidence] = Field(min_length=1, max_length=4)
+    evidence: list[Evidence] = Field(max_length=4)
 
 
 class ContentDraft(BaseModel):

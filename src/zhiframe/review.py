@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from workflows import Workflow, step
 from workflows.events import Event, StartEvent, StopEvent
 
+from .citations import source_spans
 from .distillation import _normalized, _upstream_error
 from .errors import ProductError
 from .models import ContentDraft, Evidence, ParsedSource
@@ -55,42 +56,6 @@ class _AnchoredReport(BaseModel):
     model_config = ConfigDict(extra="forbid")
     items: list[_AnchoredItem] = Field(min_length=3, max_length=14)
 
-
-def _source_spans(source: ParsedSource) -> tuple[dict[str, Any], dict[str, Evidence]]:
-    """Partition source without dropping text; IDs resolve only to server text.
-
-    Normal sentence/word boundaries are preferred. An unusually long word can
-    still require a hard boundary to respect Evidence's 300-character maximum.
-    Short or whitespace-only pieces remain context without a selectable ID.
-    """
-    payload = source.model_dump(mode="json")
-    anchors: dict[str, Evidence] = {}
-    for unit in payload["units"]:
-        text = unit.pop("text")
-        spans, start = [], 0
-        while start < len(text):
-            end = min(start + 300, len(text))
-            if 0 < len(text) - end < 8:
-                end = len(text) - 8
-            window = text[start:end]
-            boundaries = [m.end() for m in re.finditer(r"[。！？!?；;\n]|\.(?=\s|$)", window)
-                          if m.end() >= 8 and (len(text) - start - m.end() == 0 or len(text) - start - m.end() >= 8)]
-            if boundaries:
-                end = start + boundaries[0]
-            elif end < len(text):
-                boundaries = [m.end() for m in re.finditer(r"\s+|[，,]", window) if m.end() >= 8]
-                if boundaries:
-                    end = start + boundaries[-1]
-            exact = text[start:end]
-            quote = exact.strip()
-            evidence_id = None
-            if len(quote) >= 8 and _normalized(quote):
-                evidence_id = f"E{len(anchors) + 1:04d}"
-                anchors[evidence_id] = Evidence(unit_id=unit["id"], quote=quote)
-            spans.append({"evidence_id": evidence_id, "text": exact})
-            start = end
-        unit["spans"] = spans
-    return payload, anchors
 
 
 def _resolve_anchors(data: Any, anchors: dict[str, Evidence]) -> ContentReview:
@@ -158,7 +123,7 @@ class DeepSeekReviewer:
             return await self._request(client, source, draft)
 
     async def _request(self, client: httpx.AsyncClient, source: ParsedSource, draft: ContentDraft) -> ContentReview:
-        anchored_source, anchors = _source_spans(source)
+        anchored_source, anchors = source_spans(source)
         payload = {"model": self.model, "thinking": {"type": "disabled"},
                    "response_format": {"type": "json_object"}, "max_tokens": 8192, "stream": False,
                    "messages": [{"role": "system", "content": REVIEW_PROMPT},

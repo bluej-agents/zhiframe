@@ -150,13 +150,16 @@ async def produce_project_video(job, snapshot, jobs, config, renderer_factory=No
             shutil.rmtree(directory,ignore_errors=True)
 
 
-def delete_project_videos(store, jobs, project_id):
+def delete_project_videos(store, jobs, project_ids):
     with store.connection(write=True) as db:
-        rows=db.execute('SELECT id,snapshot_json FROM studio_jobs').fetchall()
-        ids=[r['id'] for r in rows if json.loads(r['snapshot_json']).get('scope')=='project'
-             and json.loads(r['snapshot_json'])['confirmation']['project_id']==project_id]
-        for job_id in ids:
-            db.execute('DELETE FROM studio_jobs WHERE id=?',(job_id,))
+        rows = db.execute('SELECT id,snapshot_json FROM studio_jobs').fetchall()
+        ids = []
+        for row in rows:
+            snapshot = json.loads(row['snapshot_json'])
+            if snapshot.get('scope') == 'project' and snapshot['confirmation']['project_id'] in project_ids:
+                ids.append(row['id'])
+        db.executemany('DELETE FROM studio_jobs WHERE id=?', [(job_id,) for job_id in ids])
     for job_id in ids:
         shutil.rmtree(jobs.directory(job_id),ignore_errors=True)
-    shutil.rmtree(store.data_dir/'project-voices'/str(UUID(project_id)),ignore_errors=True)
+    for project_id in project_ids:
+        shutil.rmtree(store.data_dir/'project-voices'/str(UUID(project_id)),ignore_errors=True)

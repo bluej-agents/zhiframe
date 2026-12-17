@@ -42,7 +42,7 @@ $('settings-form').addEventListener('submit',async e=>{
     message('请先粘贴你的 DeepSeek API Key，再保存。暂时不配置也可以返回资料页。',true);$('llm-key').focus();return;
   }
   busy=true;actions();
-  try{const response=await request('',{method:'PUT',body:JSON.stringify(body())});render(await response.json());message(current.llm.configured?'已保存到本机。可以返回资料页，点击“选择资料”开始使用。保存未联网验证 Key 或余额，也没有调用模型或配音服务。':'已保存到本机。DeepSeek Key 尚未配置，提炼功能暂不可用；保存没有调用服务。');$('allow-preview-charge').checked=false;}
+  try{const response=await request('',{method:'PUT',body:JSON.stringify(body())});render(await response.json());message(current.llm.configured?'已保存到本机。返回资料页即可继续提炼或上传新资料。保存未联网验证 Key 或余额，也没有调用模型或配音服务。':'已保存到本机。DeepSeek Key 尚未配置，提炼功能暂不可用；保存没有调用服务。');$('allow-preview-charge').checked=false;}
   catch(error){message(error.message,true);}
   finally{busy=false;actions();}
 });

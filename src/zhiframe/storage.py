@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from contextlib import contextmanager
@@ -7,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
+from .distillation import validate_evidence
 from .errors import ProductError
 from .models import ContentDraft, ParsedSource
 from .review import draft_fingerprint, validate_review
@@ -96,10 +98,21 @@ class Store:
             if not draft or review_row["source_hash"] != row["source_hash"] or review_row["draft_fingerprint"] != draft_fingerprint(draft):
                 review["status"] = "stale"
             review["result"] = json.loads(review_row["result_json"]) if review["status"] == "completed" and review_row["result_json"] else None
+        reusable = None
+        if row["status"] == "failed" and not draft:
+            candidate = db.execute(
+                "SELECT id,draft_json FROM projects WHERE source_hash=? AND status IN ('awaiting_review','confirmed')"
+                " AND draft_json IS NOT NULL ORDER BY updated_at DESC LIMIT 1",
+                (row["source_hash"],),
+            ).fetchone()
+            if candidate:
+                prior = json.loads(candidate["draft_json"])
+                reusable = {"id": candidate["id"], "title": prior["title"], "count": len(prior["sections"])}
         return {"id": row["id"], "filename": row["filename"], "status": row["status"],
                 "revision": row["revision"], "source": source,
                 "character_count": sum(len(u["text"]) for u in source["units"]),
                 "draft": draft, "error": row["error"], "confirmation": confirmation, "review": review,
+                "reusable_draft": reusable,
                 "created_at": row["created_at"], "updated_at": row["updated_at"]}
 
     def create(self, source: ParsedSource, source_hash: str) -> dict:
@@ -168,6 +181,8 @@ class Store:
             self._revision(row, revision)
             if not row["draft_json"] or row["status"] == "distilling":
                 raise ProductError("请先完成提炼并保存内容，再进行核对。", code="invalid_state", status=409)
+            draft = ContentDraft.model_validate_json(row["draft_json"])
+            validate_evidence(draft, ParsedSource.model_validate_json(row["source_json"]))
             fingerprint = draft_fingerprint(json.loads(row["draft_json"]))
             previous = db.execute("SELECT * FROM content_reviews WHERE project_id=?", (project_id,)).fetchone()
             if previous and previous["status"] in {"running", "completed"} and previous["draft_fingerprint"] == fingerprint and previous["source_hash"] == row["source_hash"]:
@@ -209,6 +224,8 @@ class Store:
             self._revision(row, revision)
             if row["status"] != "awaiting_review" or not row["draft_json"]:
                 raise ProductError("请先提炼、检查并保存内容，再确认。", code="invalid_state", status=409)
+            draft = ContentDraft.model_validate_json(row["draft_json"])
+            validate_evidence(draft, ParsedSource.model_validate_json(row["source_json"]))
             new_revision = revision + 1
             timestamp = now()
             snapshot = {"project_id": project_id, "revision": new_revision,
@@ -232,3 +249,26 @@ class Store:
         with self.connection(write=True) as db:
             self._row(db, project_id)
             db.execute("DELETE FROM projects WHERE id=?", (project_id,))
+
+    @staticmethod
+    def _deletion_scope(db):
+        # Include rows beyond the recent-list limit. Revision changes also
+        # invalidate a confirmation that is already open in another tab.
+        rows = [(row["id"], row["revision"]) for row in db.execute(
+            "SELECT id,revision FROM projects ORDER BY id")]
+        fingerprint = hashlib.sha256(encoded(rows).encode("utf-8")).hexdigest()
+        return rows, fingerprint
+
+    def deletion_scope(self) -> dict:
+        with self.connection() as db:
+            rows, fingerprint = self._deletion_scope(db)
+        return {"count": len(rows), "fingerprint": fingerprint}
+
+    def delete_all(self, expected_fingerprint: str) -> set[str]:
+        with self.connection(write=True) as db:
+            rows, fingerprint = self._deletion_scope(db)
+            if fingerprint != expected_fingerprint:
+                raise ProductError("资料记录已变化，请重新查看并确认删除范围。",
+                                   code="deletion_scope_changed", status=409)
+            db.execute("DELETE FROM projects")
+        return {project_id for project_id, _ in rows}

@@ -9,52 +9,195 @@
   <link rel="stylesheet" href="/zhiframe/static/mindmap-preview.css">
   <link rel="stylesheet" href="/zhiframe/static/knowledge-map.css">
   <link rel="stylesheet" href="/zhiframe/static/creation.css">
+  <link rel="stylesheet" href="/zhiframe/static/workspace.css">
 </head>
 <body>
-  <a class="skip-link" href="#workspace">跳到内容</a>
+  <a class="skip-link" href="#main">跳到内容</a>
+  <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7M14 3v6h6l-6-6Zm6 6v3M8 10h3m-3 4h5m1 4 2.5 2.5L22 15"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><rect x="2" y="9" width="7" height="6" rx="2"/><rect x="15" y="3" width="7" height="6" rx="2"/><rect x="15" y="15" width="7" height="6" rx="2"/><path d="M9 12h1q2 0 2-2V8q0-2 2-2h1M10 12q2 0 2 2v2q0 2 2 2h1"/></symbol>
+    <symbol id="i-script" viewBox="0 0 24 24"><path d="M13 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-6M9 15l1-4L18 3q1-1 2 0l1 1q1 1 0 2l-8 8-4 1Zm7-10 3 3"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="M10 9v6l5-3z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M10 8.5v7l5-3.5z" fill="currentColor" stroke-width="1"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M9 4.5 10 2h4l1 2.5 2 .9 2.5-.6 2 3.5-1.8 2V14l1.8 2-2 3.4-2.5-.7-2 .9-1 2.4h-4l-1-2.4-2-.9-2.5.7-2-3.4 1.8-2v-3.7l-1.8-2 2-3.5 2.5.6z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V5a1 1 0 0 1 1-1h6l2 2h8a1 1 0 0 1 1 1v2H3v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V9M3 7v2"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></symbol>
+  </svg>
   <header class="site-header">
-    <a class="brand" href="/zhiframe/" aria-label="知象首页"><span class="brand-symbol" aria-hidden="true"><span></span><span></span><span></span></span><span>知象</span></a>
-    <div class="header-meta"><a class="settings-entry" href="/zhiframe/settings" aria-label="模型与配音设置">设置</a><span class="preview-label">开发预览</span><span class="model-status" id="model-status" role="status"><i aria-hidden="true"></i><span>正在连接</span></span></div>
+    <a class="brand" href="/zhiframe/?new=1" aria-label="知象首页"><span class="brand-symbol" aria-hidden="true"><span></span><span></span><span></span></span>知象</a>
+    <nav class="header-meta" aria-label="主导航">
+      <span class="model-status" hidden id="model-status" role="status"><i aria-hidden="true"></i><span>正在连接</span></span>
+      <button id="new-project" type="button"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>新建资料</button>
+      <button id="library" type="button"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>我的资料</button>
+      <a class="settings-entry" href="/zhiframe/settings" aria-label="模型与配音设置"><svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg>设置</a>
+    </nav>
   </header>
-  <main class="shell">
-    <section class="intro" aria-labelledby="page-title">
-      <div><p class="eyebrow">从资料，到清楚的内容</p><h1 id="page-title">先把重点，整理好。</h1><p class="intro-copy">上传一份资料，让知象提炼重点。你可以逐条核对、修改，再确认保留的内容。</p></div>
-      <ol class="progress" aria-label="当前流程"><li id="progress-upload" class="active"><span>01</span>上传资料</li><li id="progress-distill"><span>02</span>提炼重点</li><li id="progress-confirm"><span>03</span>确认内容</li></ol>
-    </section>
-    <section id="model-setup" class="model-setup" hidden aria-labelledby="model-setup-title"><div><h2 id="model-setup-title">首次使用，先配置自己的模型 Key</h2><p>打开设置，粘贴 DeepSeek Key 并保存，再回来上传资料。配音可稍后配置，保存本身不扣费。</p></div><a class="button primary" href="/zhiframe/settings">去配置 DeepSeek Key</a></section>
+  <main class="shell" id="main">
+    <input hidden id="file-input" type="file" accept=".pdf,.docx,.txt" aria-label="选择 PDF、Word DOCX 或 TXT 资料">
     <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
-    <div class="layout">
+    <section id="empty-state" aria-labelledby="page-title">
+      <div class="hero" id="drop-zone">
+        <div class="hero-copy">
+          <h1 id="page-title">把一份资料，<br>变成清晰的<span>知识<svg viewBox="0 0 126 12" aria-hidden="true"><path d="M3 9Q50 -1 123 5" fill="none" stroke="#d9b65c" stroke-linecap="round" stroke-width="5"/></svg></span>。</h1>
+          <p>提炼重点，逐条核对原文，再把内容做成<br class="hero-break">思维导图、讲解文案和动画。</p>
+          <div class="hero-actions">
+            <button class="button primary" id="choose-file" type="button"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>上传我的资料</span></button>
+            <button class="button secondary" id="try-demo" type="button"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg>体验完整示例</button>
+          </div>
+          <div id="upload-prompt">可拖入 PDF、Word (.docx) 或 TXT，单份 ≤ 8 MB</div>
+          <div id="model-setup" hidden>示例无需 Key，提炼自己的资料需 <a href="/zhiframe/settings">配置 DeepSeek Key</a></div>
+        </div>
+        <svg class="hero-scene" viewBox="0 0 600 370" fill="none" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+          <defs>
+            <pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#58775f" opacity=".24"/></pattern>
+            <linearGradient id="hill" x2=".3" y2="1"><stop stop-color="#d5e4c8"/><stop offset="1" stop-color="#ecf0de"/></linearGradient>
+            <linearGradient id="screen" x2=".8" y2="1"><stop stop-color="#386959"/><stop offset="1" stop-color="#183f36"/></linearGradient>
+            <filter id="shadow" x="-30%" y="-30%" width="170%" height="190%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#264a3a" flood-opacity=".13"/></filter>
+            <path id="spark" d="M0 -13Q1 -1 10 0Q1 1 0 13Q-1 1 -10 0Q-1 -1 0 -13" fill="currentColor"/>
+          </defs>
+          <path d="M40 228C18 123 160 54 253 57S399 14 493 78c93 63 67 191-16 227-106 46-408 58-437-77Z" fill="#e8efde"/>
+          <ellipse cx="299" cy="192" rx="253" ry="132" fill="url(#dots)"/>
+          <circle cx="428" cy="89" r="49" fill="#f5d683"/>
+          <path d="M46 257Q154 187 250 233T441 224Q519 185 571 251Q525 320 315 322T46 257" fill="url(#hill)"/>
+          <g stroke="#71927c" stroke-width="1.5" stroke-dasharray="5 7">
+            <path d="M99 277C4 286 26 176 102 187C201 201 244 325 388 308S582 211 546 150"/>
+            <path d="M83 122C106 38 244 8 255 63C263 99 200 96 221 57C244 16 314 29 341 38"/>
+          </g>
+          <g stroke="#255340" stroke-width="2" transform="translate(328 37) rotate(-13)"><path d="m0 0 68-10-36 38-4-17-11 8-1-10Z" fill="#fffef6"/><path d="m16 9 52-19-40 21-11 8Z" fill="#9fc8a2"/></g>
+          <g stroke="#39614b" stroke-width="2"><path d="M92 293Q36 271 50 235Q78 237 92 293Z" fill="#93b49a"/><path d="M91 294Q71 227 103 202Q121 243 91 294Z" fill="#5a8c71"/><path d="M92 296Q90 261 133 252Q131 281 92 296Z" fill="#bbce86"/><path d="M91 296 64 254m26 39 10-67m-7 64 24-25" stroke="#eff1d7" stroke-width="1.3"/></g>
+          <g filter="url(#shadow)" stroke="#284e3d" stroke-width="2.2" transform="rotate(-10 178 190)">
+            <rect x="107" y="103" width="142" height="177" rx="12" fill="#a4c3a5"/>
+            <path d="M131 90h90l38 39v121q0 13-13 13H131q-13 0-13-13V103q0-13 13-13Z" fill="#fffef6"/>
+            <path d="M221 90v28q0 11 10 11h28" fill="#d8e6cf"/>
+            <path d="M140 123h44" stroke-width="8"/><path d="M141 153h94m-94 17h71m-71 18h85m-85 18h94m-94 18h53" stroke="#91a89a" stroke-width="4"/>
+            <path d="M139 169h76m-76 38h46" stroke="#ffdb71" opacity=".72" stroke-width="13" stroke-linecap="butt"/>
+          </g>
+          <g stroke="#2a5545" stroke-width="2.5">
+            <path d="M249 184h59M308 184c41 0 13-76 62-76h20M308 184h66M308 184c41 0 13 73 62 73h33"/>
+            <circle cx="249" cy="184" r="6" fill="#fdfcf4"/><circle cx="308" cy="184" r="12" fill="#b7ce7e"/>
+            <g filter="url(#shadow)">
+              <rect x="383" y="84" width="131" height="48" rx="14" fill="#fffcf2"/>
+              <rect x="369" y="158" width="118" height="48" rx="14" fill="#c7dfa9"/>
+              <rect x="393" y="233" width="123" height="48" rx="14" fill="#f6dc94"/>
+            </g>
+            <path d="m398 106 6 6 11-12M430 105h64m-64 9h42M407 178h58m-58 9h36M411 251h49m-49 10h31" stroke-width="3"/>
+            <circle cx="388" cy="182" r="6" fill="#376450"/>
+          </g>
+          <g filter="url(#shadow)" transform="rotate(8 488 249)">
+            <rect x="431" y="200" width="128" height="102" rx="16" fill="url(#screen)" stroke="#1b4537" stroke-width="2"/>
+            <circle cx="495" cy="242" r="22" fill="#f9f9e9"/><path d="m490 232 14 10-14 10Z" fill="#285345"/>
+            <path d="M450 282h90" stroke="#87a28c" stroke-width="3"/><path d="M450 282h38" stroke="#e2edaf" stroke-width="3"/><circle cx="489" cy="282" r="4" fill="#fcf9e9"/>
+          </g>
+          <g color="#35614c"><use href="#spark" x="72" y="149"/><use href="#spark" x="537" y="105"/><use href="#spark" x="272" y="288"/></g>
+          <g color="#d79c38"><use href="#spark" x="301" y="106"/><use href="#spark" x="557" y="81"/></g>
+          <path d="M118 320h114m-85 9h107m148-7h70" stroke="#9db59b" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="features" aria-label="可以获得的成果">
+        <div><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><div><h2>重点提炼</h2><p>逐条回看原文依据</p></div></div>
+        <div><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg><div><h2>思维导图</h2><p>按顺序或主题展开</p></div></div>
+        <div><svg class="ico" aria-hidden="true"><use href="#i-script"/></svg><div><h2>讲解文案</h2><p>自由编辑，下载文本</p></div></div>
+        <div><svg class="ico" aria-hidden="true"><use href="#i-film"/></svg><div><h2>讲解动画</h2><p>导出无声 MP4</p></div></div>
+      </div>
+      <div id="home-library"></div>
+      <details class="limits"><summary>资料要求与隐私说明</summary><p>支持可选中文字的 PDF（最多 100 页）、Word .docx 和 TXT。每份最多 8 万字，不支持扫描件。读取后的资料保存在本机。提炼、核对或生成分组时，会向 DeepSeek 发送相关内容，费用由你的 API 账户承担。</p><a class="sample-download" href="/zhiframe/api/demo-source" download>下载英文练习资料（TXT） ↙</a></details>
+    </section>
+    <ol class="progress" aria-label="当前流程" hidden>
+      <li id="progress-upload"><span>01</span>上传资料</li><li id="progress-distill"><span>02</span>提炼重点</li><li id="progress-confirm"><span>03</span>核对确认</li><li id="progress-map"><span>04</span>可视化</li><li id="progress-export"><span>05</span>导出成果</li>
+    </ol>
+    <section id="demo" hidden aria-label="完整示例"></section>
+    <section id="confirmed-note" hidden tabindex="-1" aria-labelledby="result-title">
+      <header class="result-head"><div><p class="eyebrow" id="result-info"></p><h1 id="result-title"></h1></div><button class="button secondary" type="button" id="edit-content">返回编辑</button></header>
+      <div class="outputs">
+        <article><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><h2>知识摘要</h2><p id="result-summary"></p><div><button id="read-summary" class="button secondary">查看内容</button><button id="open-preview" class="text-button">知识卡片</button></div></article>
+        <article><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg><h2>思维导图</h2><p>按顺序或主题查看重点。</p><div><button id="open-mindmap" class="button primary">查看导图</button><button id="open-groups" class="text-button">按主题查看</button></div></article>
+        <article><svg class="ico" aria-hidden="true"><use href="#i-script"/></svg><h2>讲解文案</h2><p>编辑讲解文案，下载 TXT。</p><div><button id="open-creation" class="button secondary">编辑文案</button></div></article>
+        <article><svg class="ico" aria-hidden="true"><use href="#i-film"/></svg><h2>讲解动画</h2><p>导出带字幕的无声 MP4。已准备配音时，可在导图中制作有声版。</p><div><button id="make-video" class="button secondary">制作动画</button></div></article>
+      </div>
+      <div class="presentation-export">
+        <div><h2>演示文稿</h2><p>选择模板和排版方式，导出可编辑的 PowerPoint，保留确认内容与原文依据。</p></div>
+        <label class="ppt-mode">排版方式
+          <select id="ppt-mode" aria-describedby="ppt-help">
+            <option value="smart">智能排版 · 本地免费</option>
+            <option value="classic">经典排版 · 本地免费</option>
+            <option value="ai" id="ppt-ai">AI 辅助 · 可能收费</option>
+          </select>
+        </label>
+        <fieldset id="ppt-templates" aria-label="演示文稿模板">
+          <label>
+            <span class="ppt-cover pine" aria-hidden="true"><img loading="lazy" src="/zhiframe/static/ppt/pine-cover.jpg" alt="">松间读本</span>
+            <span><input type="radio" name="ppt-template" value="pine" checked>松间读本</span>
+          </label>
+          <label>
+            <span class="ppt-cover tech" aria-hidden="true"><img loading="lazy" src="/zhiframe/static/ppt/tech-cover.jpg" alt="">信号流</span>
+            <span><input type="radio" name="ppt-template" value="tech">科技 · 信号流</span>
+          </label>
+          <label>
+            <span class="ppt-cover edu" aria-hidden="true"><img loading="lazy" src="/zhiframe/static/ppt/edu-cover.jpg" alt="">探究课堂</span>
+            <span><input type="radio" name="ppt-template" value="edu">教育 · 探究课堂</span>
+          </label>
+        </fieldset>
+        <p id="ppt-help">按内容匹配版式与插画，逐页口播初稿写入备注，也可下载 Word 和 TXT。全程在本机完成。</p>
+        <div class="ppt-export-actions">
+          <button type="button" id="review-pptx" class="button primary">预览并编辑</button>
+          <button type="button" id="export-pptx" class="text-button">直接导出 PPTX</button>
+        </div>
+        <div id="ppt-script" hidden>
+          <div class="script-heading">
+            <strong id="ppt-status" role="status"></strong>
+            <button type="button" class="button secondary" id="ppt-word">下载口播稿 Word</button>
+            <button type="button" class="text-button" id="ppt-txt">下载 TXT</button>
+          </div>
+          <p id="ppt-warning" role="alert" hidden></p>
+          <details><summary>查看逐页口播初稿</summary><div id="ppt-pages"></div></details>
+        </div>
+      </div>
+      <p id="preview-error" role="alert" hidden></p>
+    </section>
+    <div class="layout" hidden>
       <aside class="sidebar" aria-label="资料管理">
         <section id="project-switcher" class="project-switcher" hidden><label for="recent-select">切换资料</label><select id="recent-select" class="recent-select" aria-label="切换最近资料"></select></section>
-        <section class="upload-card" aria-labelledby="upload-title">
-          <div class="upload-card-heading"><div class="card-eyebrow">添加资料</div><button id="new-project" class="text-button" type="button">新建资料</button></div><h2 id="upload-title">一份资料，一个开始</h2>
-          <div id="drop-zone" class="drop-zone">
-            <svg class="upload-art" viewBox="0 0 120 104" aria-hidden="true"><path d="M31 20H82Q88 20 88 26V87Q88 93 82 93H31Q25 93 25 87V26Q25 20 31 20Z" fill="#d7e5e9" stroke="#b4c9bd" stroke-width="1.5"/><path d="M39 11H73L97 35V79Q97 86 90 86H39Q32 86 32 79V18Q32 11 39 11Z" fill="#fffefa" stroke="#95ae98" stroke-width="1.5"/><path d="M73 12V28Q73 35 80 35H96" fill="#e8eee0" stroke="#95ae98" stroke-width="1.5"/><path d="M46 37H64M46 49H81M46 60H77M46 71H67" stroke="#9db691" stroke-width="3" stroke-linecap="round"/><circle cx="91" cy="79" r="20" fill="#244e40" stroke="#fffefa" stroke-width="3"/><path d="M91 88V70M84 77L91 70L98 77" stroke="#fffefa" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <p id="upload-prompt">拖入资料，或选择文件</p>
-            <button class="button primary" id="choose-file" type="button">选择资料 <span aria-hidden="true">↗</span></button>
-            <input class="visually-hidden" id="file-input" type="file" accept=".pdf,.docx,.txt" aria-label="选择 PDF、Word DOCX 或 TXT 资料">
-            <div class="file-types" aria-hidden="true"><span>PDF</span><span>Word</span><span>TXT</span></div>
-          </div>
-          <p class="upload-help">单份不超过 8 MB。Word 暂支持 .docx；PDF 需要可选中的文字。</p>
-          <a class="sample-download" href="/zhiframe/api/demo-source" download>下载演示资料 ↙</a>
-          <details class="limits"><summary>查看当前支持范围</summary><p>PDF 最多 100 页，提取文字不超过 8 万字。暂不支持扫描件识别、旧版 .doc 或批量上传。</p></details>
-        </section>
         <section id="draft-directory" class="draft-directory" aria-labelledby="directory-title" hidden><div class="section-header"><h2 id="directory-title">内容目录</h2><span id="directory-count" class="muted small"></span></div><nav id="draft-navigation" aria-label="提炼内容目录"></nav><p class="directory-hint">逐条查看与修改，切换不会丢失未保存内容。</p></section>
-        <section class="recent-card" aria-labelledby="recent-title"><div class="section-header"><h2 id="recent-title">最近的资料</h2><button id="refresh-projects" class="text-button" type="button" aria-label="刷新最近的资料">刷新</button></div><div id="recent-projects" class="recent-projects"><p class="muted small">正在读取…</p></div></section>
+        <section class="recent-card" aria-labelledby="recent-title">
+          <div class="section-header">
+            <h2 id="recent-title">最近的资料 <span id="recent-count"></span></h2>
+            <div class="recent-controls">
+              <button id="refresh-projects" class="text-button" type="button" aria-label="刷新最近的资料"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>刷新</button>
+              <button id="toggle-projects" class="text-button" type="button" aria-controls="recent-projects" aria-expanded="true">收起</button>
+              <button id="delete-all-projects" class="text-button" type="button" disabled>全部删除</button>
+            </div>
+          </div>
+          <div id="recent-projects" class="recent-projects"><p class="muted small">正在读取…</p></div>
+        </section>
       </aside>
       <section id="workspace" class="workspace" tabindex="-1" aria-label="资料与提炼内容">
-        <div id="empty-state" class="empty-state">
-          <div class="empty-illustration" aria-hidden="true"><span class="paper-back"></span><span class="paper-front"><i></i><i></i><i></i><b></b></span><span class="empty-dot"></span></div>
-          <p class="card-eyebrow">内容从这里开始</p><h2>上传你的第一份资料</h2><p>知象会先读取资料，再帮你提炼内容。<br>每一条重点，都可以回到原文核对。</p>
-        </div>
         <div id="project-view" hidden>
           <div class="project-heading"><div class="project-heading-copy"><p id="project-filename" class="filename"></p><h2 id="project-title">资料已准备好</h2><p id="project-meta" class="muted small"></p></div><div class="project-tools"><span id="project-status" class="status-tag"></span><button id="open-source" class="text-button" type="button" aria-controls="source-panel" aria-expanded="false">查看原文 ↗</button></div></div>
           <div id="project-warnings" class="warnings" hidden></div>
           <div id="project-error" class="inline-error" role="alert" hidden></div>
+          <div id="reusable-draft" class="warnings" hidden>
+            <p id="reusable-draft-summary"></p>
+            <button id="open-reusable-draft" class="button secondary" type="button">打开同一文件的已有草稿</button>
+          </div>
           <section id="distill-panel" class="distill-panel" aria-labelledby="distill-title"><div><span class="small-label">下一步</span><h3 id="distill-title">让知象提炼重点</h3><p id="distill-description">提炼后，你可以检查每条内容的原文依据，再进行编辑。</p><a id="configure-model" class="button secondary" href="/zhiframe/settings" hidden>去配置 DeepSeek Key</a></div><button id="distill" class="button primary" type="button">提炼重点 <span aria-hidden="true">→</span></button></section>
           <div id="busy-state" class="busy-state" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span><div><strong>知象正在整理这份资料</strong><p>正在提炼重点并核对原文依据，可以保留页面等待。离开后也能从最近资料继续。</p></div></div>
           <section id="draft-panel" class="draft-panel" aria-labelledby="draft-heading" hidden>
-            <div class="section-header draft-heading"><div><p class="small-label">可编辑内容</p><h3 id="draft-heading">把重点，改成你想保留的样子</h3></div><span id="save-state" class="save-state" aria-live="polite"></span></div>
+            <div class="section-header draft-heading"><div><p class="small-label">可编辑内容</p><h3 id="draft-heading">核对并编辑重点</h3></div><span id="save-state" class="save-state" aria-live="polite"></span></div>
+            <div id="draft-evidence-notice" class="warnings" hidden>
+              <p id="draft-evidence-status"></p>
+              <button id="first-missing-evidence" class="text-button" type="button">查看待核对的重点 →</button>
+            </div>
+            <div id="draft-ppt-tools" class="draft-ppt-tools" hidden>
+              <label for="draft-ppt-template">PPT 初稿模板</label>
+              <select id="draft-ppt-template">
+                <option value="pine">松间读本</option>
+                <option value="tech">信号流</option>
+                <option value="edu">探究课堂</option>
+              </select>
+              <button id="review-draft-pptx" class="button secondary" type="button">预览 PPT 初稿</button>
+            </div>
+            <p id="draft-ppt-error" class="inline-error" role="alert" hidden></p>
             <form id="draft-form" novalidate>
               <div id="draft-overview" class="editor-page" role="region" aria-label="标题与概述">
               <div class="field"><label for="draft-title">内容标题</label><input id="draft-title" name="title" maxlength="160" required autocomplete="off"></div>
@@ -71,16 +214,59 @@
                 <p class="review-scope">仅核对与上传原文的一致性，不验证原文事实。模型也可能漏判，请人工确认。</p>
               </section>
               <div class="editor-pager"><button id="editor-previous" class="text-button" type="button">← 上一项</button><span id="editor-position" class="muted small" role="status"></span><button id="editor-next" class="text-button" type="button">下一项 →</button></div>
-              <div id="confirmed-note" class="confirmed-note" hidden><span aria-hidden="true">✓</span><div><strong>这份内容已确认</strong><p>先看这份资料的思维导图；已准备配音的资料可在预览中生成并下载动画。独立制作页保留贪吃蛇完整示例。</p><button id="open-mindmap" class="button primary" type="button">预览这份资料的思维导图 →</button><button id="open-groups" class="button secondary" type="button">预览知识分组 →</button><button id="open-creation" class="button secondary" type="button">讲解文案与无配音导出 →</button><a class="button secondary" href="/zhiframe/studio-preview">查看新版制作页 →</a><button id="open-preview" class="button secondary" type="button">预览知识卡片 <span aria-hidden="true">→</span></button><p id="preview-error" role="alert" hidden></p></div></div>
-              <div class="editor-actions"><p id="editor-help">先保存修改，再确认这份内容。</p><div><button class="button secondary" id="save-draft" type="submit">保存修改</button><button class="button primary" id="confirm-draft" type="button">确认内容 <span aria-hidden="true">✓</span></button></div></div>
+              <div class="editor-actions"><button class="button primary" type="button" id="back-results" hidden>返回成果 →</button><p id="editor-help">先保存修改，再确认这份内容。</p><div><button class="button secondary" id="save-draft" type="submit">保存修改</button><button class="button primary" id="confirm-draft" type="button">确认并查看成果 <span aria-hidden="true">→</span></button></div></div>
             </form>
           </section>
         </div>
       </section>
       <aside id="source-panel" class="source-panel" aria-label="原文核对" hidden><header class="source-panel-header"><div><p class="small-label">对照资料</p><h2>原文核对</h2></div><button id="close-source" class="text-button" type="button">返回编辑 ×</button></header><p class="source-panel-hint">点击重点中的依据，定位对应原文。</p><details id="source-details" class="source-details" open><summary><span>查看原始资料</span><span id="source-count" class="muted small"></span></summary><div id="source-units" class="source-units" tabindex="0" aria-label="原始资料正文"></div></details></aside>
     </div>
-    <footer class="site-footer"><span>知象 · 资料提炼与确认</span><span>你的修改会保存在当前开发环境中</span></footer>
+    <footer class="site-footer"><span>知象 · 本地体验版</span><span>资料和修改保存在本机</span></footer>
   </main>
+  <dialog id="citation-picker" class="animation-preview citation-picker" aria-labelledby="citation-picker-title">
+    <header class="preview-header"><h2 id="citation-picker-title">补充原文依据</h2><form method="dialog"><button class="button secondary">返回</button></form></header>
+    <p id="citation-target"></p>
+    <label class="citation-source-label" for="citation-source">原文位置</label>
+    <select id="citation-source"></select>
+    <p id="citation-status" role="status"></p>
+    <div id="citation-options" aria-label="可用的原文片段"></div>
+  </dialog>
+  <dialog id="ppt-review" class="ppt-review" aria-labelledby="ppt-review-title">
+    <header>
+      <div><h2 id="ppt-review-title">演示文稿预览</h2><p id="ppt-review-meta"></p></div>
+      <button id="ppt-review-close" class="button secondary" type="button">返回</button>
+    </header>
+    <p id="ppt-review-warning" class="ppt-review-note" role="status" hidden></p>
+    <div class="ppt-review-workspace">
+      <section class="ppt-review-slide" aria-label="幻灯片">
+        <div id="ppt-slide" class="ppt-slide"></div>
+        <div class="ppt-review-navigation">
+          <button class="button secondary" type="button" id="ppt-prev" aria-label="上一页">←</button>
+          <select id="ppt-page-select" aria-label="跳至幻灯片"></select>
+          <button class="button secondary" type="button" id="ppt-next" aria-label="下一页">→</button>
+        </div>
+      </section>
+      <section class="ppt-review-editor" aria-labelledby="ppt-speech-heading">
+        <h3 id="ppt-speech-heading"><label for="ppt-speech">本页口播稿</label></h3>
+        <p id="ppt-speech-source"></p>
+        <textarea id="ppt-speech" rows="8" maxlength="6000" spellcheck="false"></textarea>
+        <div class="ppt-review-editor-actions">
+          <span id="ppt-review-saved" aria-live="polite"></span>
+          <button class="text-button" type="button" id="ppt-reset-page">恢复本页初稿</button>
+        </div>
+      </section>
+    </div>
+    <footer>
+      <p>口播修改暂存在当前页面。ZIP 中的 PPTX 和 Word 使用同一版口播稿。</p>
+      <button id="ppt-confirm-download" class="button primary" type="button">确认并下载 PPT + Word</button>
+    </footer>
+    <p id="ppt-review-error" class="inline-error" role="alert" hidden></p>
+  </dialog>
+  <dialog class="animation-preview" id="summary-dialog" aria-label="知识摘要">
+    <header class="preview-header"><h2>知识摘要</h2><form method="dialog"><button class="button secondary" autofocus>关闭</button></form></header>
+    <p class="muted">点击引用可回到对应原文。</p>
+    <div id="summary-content"></div>
+  </dialog>
   <dialog id="animation-preview" class="animation-preview" aria-labelledby="preview-title">
     <header class="preview-header">
       <div><h2 id="preview-title">知识卡片</h2><p>讲解动画预览 · 无配音</p></div>
@@ -128,12 +314,12 @@
     <div data-knowledge="result" class="knowledge-workspace" hidden><section class="knowledge-board" aria-label="有层次的思维导图"><div class="knowledge-board-heading"><span>知象</span><span data-knowledge="count"></span></div><div data-knowledge="canvas" class="knowledge-canvas" tabindex="0" aria-label="可滚动的知识分组全图"></div><div class="knowledge-transport"><button data-knowledge="play" class="button secondary" type="button">播放展开</button><button data-knowledge="all" class="button secondary" type="button">查看全图</button><span>点击分组看理由，点击重点看全文</span></div></section><aside data-knowledge="detail" class="knowledge-detail" tabindex="0" aria-label="分组理由与原文依据"></aside></div>
     <p class="knowledge-footnote">这里只预览内容结构，不生成配音或视频。首次整理会调用DeepSeek；已有结果可直接查看。</p>
   </dialog>
-  <dialog id="creation-dialog" class="creation-dialog" aria-labelledby="creation-title"><header class="creation-header"><div><p class="eyebrow">讲解方式，由你决定</p><h2 id="creation-title">讲解文案与无配音导出</h2></div><button data-create="close" class="button secondary" type="button" autofocus>关闭</button></header>
+  <dialog id="creation-dialog" class="creation-dialog" aria-labelledby="creation-title"><header class="creation-header"><div><p class="eyebrow">05 · 导出成果</p><h2 id="creation-title">制作与导出</h2></div><button data-create="close" class="button secondary" type="button" autofocus>关闭</button></header>
   <p data-create="status" role="status" aria-live="polite"></p><p data-create="error" class="inline-error" role="alert" hidden></p>
-  <fieldset class="creation-modes"><legend>这次想怎么讲解？</legend><label><input type="radio" name="creation-mode" value="silent"><span><strong>无配音动画</strong><small>保留字幕，直接导出画面</small></span></label><label><input type="radio" name="creation-mode" value="self" checked><span><strong>我自己配音</strong><small>准备文案，自己录制</small></span></label><label><input type="radio" name="creation-mode" value="ai"><span><strong>AI 配音设置</strong><small>配置自己的 Key 并试听</small></span></label></fieldset>
+  <fieldset class="creation-modes"><legend>选择要导出的内容</legend><label><input type="radio" name="creation-mode" value="silent"><span><strong>无配音动画</strong><small>保留字幕，直接导出画面</small></span></label><label><input type="radio" name="creation-mode" value="self" checked><span><strong>讲解文案</strong><small>编辑并下载 TXT</small></span></label><label><input type="radio" name="creation-mode" value="ai"><span><strong>AI 配音试听</strong><small>配置自己的 Key 并试听</small></span></label></fieldset>
   <section data-create="script-panel"><div class="creation-section-heading"><h3>讲解文案</h3><span data-create="save-state"></span></div><p>按确认内容整理，保留全部重点，不额外调用模型。你可以修改措辞、保存到本机或下载后照着录。</p><label class="visually-hidden" for="narration-text">可编辑的讲解文案</label><textarea id="narration-text" data-create="text" rows="12" maxlength="60000"></textarea><div class="creation-script-actions"><button data-create="save" class="button secondary" type="button" disabled>保存文案</button><button data-create="download-text" class="button primary" type="button" disabled>下载讲解文案 TXT ↓</button><span data-create="characters"></span></div><p class="creation-help">文案修改只保存在这里，不改确认稿、字幕或动画时长。需要内容一致时，请返回编辑正文并重新确认。</p></section>
-  <section data-create="ai-panel" class="creation-ai" hidden><h3>使用你自己的 AI 配音</h3><p>先在设置页保存 MiniMax Key、音色和语速，明确确认费用后可生成一段短句试听。</p><a href="/zhiframe/settings" class="button primary">打开模型与配音设置 →</a><p>新版完整动画的在线配音尚未接入。已有导入音轨仍从原思维导图预览制作；这里不会自动生成或扣费。</p></section>
-  <section data-create="export-panel" class="creation-export"><h3>导出无配音动画</h3><p>使用确认稿生成顺序思维导图与字幕，无需语音 Key。按阅读节奏估时，不会自动对齐你之后录制的声音；当前不导出知识分组版动画。</p><button data-create="generate" class="button primary" type="button" disabled>正在检查导出条件…</button><button data-create="redo" class="button secondary" type="button" hidden>重新导出</button><div data-create="progress" class="creation-progress" hidden><p data-create="phase" role="status"></p><progress data-create="frames" value="0" max="1" aria-label="无配音动画实际帧进度"></progress><span data-create="frame-count"></span></div><div data-create="result" hidden><video data-create="player" controls playsinline preload="metadata" aria-label="无配音思维导图动画"></video><a data-create="download-video" class="button primary" download>下载无配音动画 MP4 ↓</a></div></section></dialog>
+  <section data-create="ai-panel" class="creation-ai" hidden><h3>使用你自己的 AI 配音</h3><p>先在设置页保存 MiniMax Key、音色和语速，明确确认费用后可生成一段短句试听。</p><a href="/zhiframe/settings" class="button primary">打开模型与配音设置 →</a><p>目前只提供短句试听。已有配音的资料可从「查看导图」制作有声动画。</p></section>
+  <section data-create="export-panel" class="creation-export"><h3>导出无配音动画</h3><p>基于确认内容，按顺序展开思维导图，带字幕，无需配音 Key。需本机安装视频组件，暂不支持主题分组版。</p><button data-create="generate" class="button primary" type="button" disabled>正在检查导出条件…</button><button data-create="redo" class="button secondary" type="button" hidden>重新导出</button><div data-create="progress" class="creation-progress" hidden><p data-create="phase" role="status"></p><progress data-create="frames" value="0" max="1" aria-label="无配音动画实际帧进度"></progress><span data-create="frame-count"></span></div><div data-create="result" hidden><video data-create="player" controls playsinline preload="metadata" aria-label="无配音思维导图动画"></video><a data-create="download-video" class="button primary" download>下载无配音动画 MP4 ↓</a></div></section></dialog>
   <script type="module" src="/zhiframe/static/app.js"></script>
 </body>
 </html>

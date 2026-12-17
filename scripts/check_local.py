@@ -14,7 +14,7 @@ async def main():
     args = parser.parse_args()
     from zhiframe.config import get_settings
     from zhiframe.animation import FlowRenderer, command
-    import fastapi, docx, pypdf
+    import fastapi, docx, pypdf, pptx
     config = get_settings()
     print(f"Python {sys.version.split()[0]}：基础依赖可用。")
     print("模型 Key：" + ("已填写（未验证账户或余额）" if config.model_ready else "未填写，请启动后打开设置。"))

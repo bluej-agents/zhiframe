@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+from base64 import b64encode
+from collections import OrderedDict
 import json
 import re
 import hashlib
@@ -8,17 +10,20 @@ import shutil
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Callable, Literal
-from uuid import UUID
+from typing import Annotated, Callable, Literal
+from urllib.parse import quote
+from uuid import UUID, uuid4
 
+import httpx
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .config import ROOT, Settings, get_settings
+from .citations import source_spans
 from .distillation import DeepSeekDistiller, DistillationWorkflow, validate_evidence
 from .errors import ProductError
 from .models import ParsedSource, RevisionRequest, SaveDraftRequest
@@ -30,6 +35,10 @@ from .silent_video import prepare_silent, produce_silent, require_silent
 from .project_video import (delete_project_videos, latest_project_video,
                             prepare_project_video, produce_project_video, require_current)
 from .parsing import MAX_FILE_BYTES, parse_document
+from .presentation import MIME as PPTX_MIME, THEMES, TemplateName, build_presentation
+from .presentation import build_smart_presentation, confirmed_input
+from .presentation_plan import DeepSeekPlanner, resolve_directions
+from .presentation_preview import Preview, export_preview, prepare_preview
 from .review import ContentReviewWorkflow, DeepSeekReviewer
 from .storage import Store
 from .animation import MiniMaxSpeech, make_plan, produce_animation
@@ -78,11 +87,45 @@ class SpeechPreviewRequest(BaseModel):
     allow_charge: bool=False
 
 
+class DeleteProjectsRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    fingerprint: str = Field(pattern=r'^[a-f0-9]{64}$')
+
+
+class PresentationRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    template: TemplateName
+    revision: int = Field(ge=0)
+    mode: Literal['smart', 'ai']
+    allow_charge: bool = False
+
+
+class PresentationPreviewRequest(PresentationRequest):
+    mode: Literal['classic', 'smart', 'ai']
+    source: Literal['confirmed', 'draft'] = 'confirmed'
+
+
+class PresentationExportRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    preview_id: str = Field(pattern=r'^[a-f0-9]{32}$')
+    revision: int = Field(ge=0)
+    scripts: list[Annotated[str, Field(max_length=6000)]] = Field(min_length=1, max_length=200)
+
+    @field_validator('scripts')
+    @classmethod
+    def check_xml_text(cls, scripts):
+        if any(re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]', value)
+               for value in scripts):
+            raise ValueError('Unsupported control characters')
+        return scripts
+
+
 def create_app(settings: Settings | None = None, provider_factory: Callable | None = None,
                reviewer_factory: Callable | None = None, *, speech_factory: Callable | None = None,
                renderer_factory: Callable | None = None, studio_renderer_factory: Callable | None = None,
                grouper_factory: Callable | None = None, settings_path: Path | None = None,
-               silent_renderer_factory: Callable | None = None) -> FastAPI:
+               silent_renderer_factory: Callable | None = None,
+               planner_factory: Callable | None = None) -> FastAPI:
     current_settings = (lambda: settings) if settings is not None else lambda: get_settings(settings_path)
     store = Store(current_settings().data_dir)
     animations = AnimationStore(store)
@@ -93,6 +136,11 @@ def create_app(settings: Settings | None = None, provider_factory: Callable | No
     tasks: set[asyncio.Task] = set()
     semaphore = asyncio.Semaphore(1)
     render_semaphore = asyncio.Semaphore(1)
+    presentation_lock = asyncio.Lock()
+    # Only the most recent AI plan lives in memory, so changing the design of
+    # this same confirmation does not repeat the model call.
+    last_plan = None
+    presentation_previews: OrderedDict[str, Preview] = OrderedDict()
     preview_lock = asyncio.Lock()
     last_preview = 0.0
 
@@ -309,6 +357,10 @@ def create_app(settings: Settings | None = None, provider_factory: Callable | No
     async def projects():
         return {"projects": store.list()}
 
+    @app.get(f"{PREFIX}/api/projects/deletion-scope")
+    async def projects_deletion_scope():
+        return store.deletion_scope()
+
     @app.post(f"{PREFIX}/api/projects", status_code=201)
     async def upload(file: UploadFile = File(...)):
         try:
@@ -323,6 +375,18 @@ def create_app(settings: Settings | None = None, provider_factory: Callable | No
     @app.get(f"{PREFIX}/api/projects/{{project_id}}")
     async def project(project_id: str):
         return store.get(project_id)
+
+    @app.get(f"{PREFIX}/api/projects/{{project_id}}/citation-options")
+    async def citation_options(project_id: str, revision: int, unit_id: str):
+        project = store.get(project_id)
+        if project['revision'] != revision or project['status'] == 'distilling' or not project['draft']:
+            raise ProductError('草稿已变化，请重新打开资料。', code='revision_conflict', status=409)
+        source = ParsedSource.model_validate(project['source'])
+        unit = next((candidate for candidate in source.units if candidate.id == unit_id), None)
+        if unit is None:
+            raise ProductError('找不到这处原文，请重新选择。', code='source_unit_not_found', status=404)
+        _, anchors = source_spans(source.model_copy(update={'units': [unit]}), limit=140)
+        return {'options': list(anchors.values())}
 
     async def do_distillation(project_id: str, run_revision: int, config: Settings):
         try:
@@ -370,7 +434,7 @@ def create_app(settings: Settings | None = None, provider_factory: Callable | No
     @app.put(f"{PREFIX}/api/projects/{{project_id}}/draft")
     async def save(project_id: str, body: SaveDraftRequest):
         project = store.get(project_id)
-        validate_evidence(body.draft, ParsedSource.model_validate(project["source"]))
+        validate_evidence(body.draft, ParsedSource.model_validate(project["source"]), allow_missing=True)
         return store.save_draft(project_id, body.revision, body.draft)
 
     async def do_review(project_id: str, run_id: str, config: Settings):
@@ -479,6 +543,137 @@ def create_app(settings: Settings | None = None, provider_factory: Callable | No
         if snapshot['revision'] != revision:
             raise ProductError('确认版本已变化，请重新打开资料。', code='revision_conflict', status=409)
         return snapshot
+
+    def current_presentation_draft(project_id, revision):
+        project = store.get(project_id)
+        if project['revision'] != revision or project['status'] != 'awaiting_review' or not project['draft']:
+            raise ProductError('草稿或确认状态已变化，请重新打开资料生成预览。',
+                               code='presentation_draft_changed', status=409)
+        return project
+
+    def presentation_name(snapshot, template):
+        title = re.sub(r'[^\w -]', '_', snapshot['draft']['title'])[:60].strip(' _') or '知象'
+        return f'{title}-{THEMES[template].name}'
+
+    async def presentation_directions(project_id, body, draft):
+        nonlocal last_plan
+        directions = resolve_directions(draft)
+        warning = ''
+        reused = False
+        if body.mode == 'ai':
+            if not body.allow_charge:
+                raise ProductError('请先确认模型费用。', code='charge_confirmation_required', status=422)
+            config = current_settings()
+            if not config.model_ready:
+                raise ProductError('请配置 DeepSeek 或选择本地智能排版。',
+                                   code='model_not_configured', status=503)
+            key = (project_id, body.revision, config.model, config.base_url)
+            if last_plan is not None and last_plan[0] == key:
+                directions = last_plan[1]
+                reused = True
+            else:
+                planner = planner_factory(config) if planner_factory else DeepSeekPlanner(config)
+                try:
+                    proposed = await asyncio.wait_for(planner.plan(draft), timeout=90)
+                    if proposed is None:
+                        raise ValueError('Empty plan')
+                    directions = resolve_directions(draft, proposed)
+                except ProductError as exc:
+                    warning = exc.message
+                except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+                    warning = 'AI 策划未通过格式或内容检查。'
+                except (TimeoutError, httpx.RequestError):
+                    warning = 'AI 策划服务暂时不可用或等待超时。'
+                current_confirmation(project_id, body.revision)
+                if warning:
+                    warning += ' 已使用本地智能排版和口播初稿，未自动重试。'
+                else:
+                    last_plan = (key, directions)
+        return directions, warning, reused
+
+    @app.post(f"{PREFIX}/api/projects/{{project_id}}/presentation")
+    async def smart_presentation(project_id: str, body: PresentationRequest):
+        async with presentation_lock:
+            snapshot = current_confirmation(project_id, body.revision)
+            draft, locations = confirmed_input(snapshot, store.get(project_id)['source'])
+            directions, warning, reused = await presentation_directions(project_id, body, draft)
+            try:
+                pptx, pages, docx = await asyncio.to_thread(
+                    build_smart_presentation, draft, locations, body.template, directions)
+            except (ValueError, TypeError, KeyError, UnicodeError):
+                raise ProductError('无法排版当前确认稿，请检查文字和原文依据后重试。',
+                                   code='presentation_invalid', status=422) from None
+            current_confirmation(project_id, body.revision)
+            return {'name': presentation_name(snapshot, body.template), 'pages': pages,
+                    'pptx': b64encode(pptx).decode('ascii'), 'docx': b64encode(docx).decode('ascii'),
+                    'warning': warning, 'reused': reused}
+    @app.post(f"{PREFIX}/api/projects/{{project_id}}/presentation/preview")
+    async def preview_presentation(project_id: str, body: PresentationPreviewRequest):
+        async with presentation_lock:
+            is_draft = body.source == 'draft'
+            if is_draft and (body.mode == 'ai' or body.allow_charge):
+                raise ProductError('PPT 初稿使用本地排版。', code='draft_presentation_local_only', status=422)
+            check_revision = current_presentation_draft if is_draft else current_confirmation
+            snapshot = check_revision(project_id, body.revision)
+            source = snapshot['source'] if is_draft else store.get(project_id)['source']
+            draft, locations = confirmed_input(snapshot, source, allow_missing=is_draft)
+            directions, warning, reused = await presentation_directions(project_id, body, draft)
+            name = presentation_name(snapshot, body.template)
+            if is_draft:
+                name += '-PPT初稿'
+                warning = '这是未确认的 PPT 初稿。缺少原文依据的页面已标记「待核对」，可回草稿补齐。'
+            try:
+                preview, pages = await asyncio.to_thread(
+                    prepare_preview, project_id, body.revision, name,
+                    draft, locations, body.template, directions, body.mode == 'classic', is_draft=is_draft)
+            except (ValueError, TypeError, KeyError):
+                raise ProductError('无法预览这份资料，请检查文字和原文依据后重试。',
+                                   code='presentation_invalid', status=422) from None
+            check_revision(project_id, body.revision)
+            preview_id = uuid4().hex
+            presentation_previews[preview_id] = preview
+            if len(presentation_previews) > 8:
+                presentation_previews.popitem(last=False)
+            return {'preview_id': preview_id, 'template': THEMES[body.template].name, 'pages': pages,
+                    'warning': warning, 'reused': reused, 'is_draft': is_draft}
+
+    @app.post(f"{PREFIX}/api/projects/{{project_id}}/presentation/export")
+    async def export_reviewed_presentation(project_id: str, body: PresentationExportRequest):
+        async with presentation_lock:
+            preview = presentation_previews.get(body.preview_id)
+            if preview is None or (preview.project_id, preview.revision) != (project_id, body.revision):
+                store.get(project_id)
+                raise ProductError('预览已失效，请重新生成预览。', code='presentation_preview_expired', status=409)
+            check_revision = current_presentation_draft if preview.is_draft else current_confirmation
+            check_revision(project_id, body.revision)
+            presentation_previews.move_to_end(body.preview_id)
+            content = await asyncio.to_thread(export_preview, preview, body.scripts)
+            check_revision(project_id, body.revision)
+        filename = quote(preview.name + '-演示文稿与口播稿.zip')
+        return Response(content, media_type='application/zip', headers={
+            'Content-Disposition': f"attachment; filename=zhiframe-presentation.zip; filename*=UTF-8''{filename}",
+            'X-Content-Type-Options': 'nosniff',
+        })
+
+    @app.get(f"{PREFIX}/api/projects/{{project_id}}/presentation.pptx")
+    async def presentation(project_id: str, revision: int, template: TemplateName = 'pine'):
+        async with presentation_lock:
+            snapshot = current_confirmation(project_id, revision)
+            source = store.get(project_id)['source']
+            try:
+                content = await asyncio.to_thread(build_presentation, snapshot, source, template)
+            except ProductError:
+                raise
+            except (ValueError, TypeError, KeyError, UnicodeError):
+                raise ProductError("无法排版当前确认稿，请检查文字和原文依据后重试。",
+                                   code="presentation_invalid", status=422) from None
+            # Another tab can delete or edit the source while the file is being built.
+            current_confirmation(project_id, revision)
+        filename = quote(presentation_name(snapshot, template) + '.pptx')
+        return Response(content, media_type=PPTX_MIME, headers={
+            'Content-Disposition': f"attachment; filename=zhiframe.pptx; filename*=UTF-8''{filename}",
+            'X-Content-Type-Options': 'nosniff',
+        })
 
     @app.get(f"{PREFIX}/api/projects/{{project_id}}/narration")
     async def get_narration(project_id: str,revision: int):
@@ -599,13 +794,31 @@ def create_app(settings: Settings | None = None, provider_factory: Callable | No
             raise ProductError("视频文件已缺失，请重新生成。", code="animation_file_missing", status=404)
         return FileResponse(path, media_type="video/mp4", filename="zhiframe-flow-map.mp4" if download else None)
 
+    def discard_project_artifacts(project_ids: set[str]):
+        nonlocal last_plan
+        if not project_ids:
+            return
+        if last_plan is not None and last_plan[0][0] in project_ids:
+            last_plan = None
+        for preview_id in [key for key, value in presentation_previews.items() if value.project_id in project_ids]:
+            del presentation_previews[preview_id]
+        delete_project_videos(store, studio_jobs, project_ids)
+        for project_id in project_ids:
+            shutil.rmtree(store.data_dir / "animations" / project_id, ignore_errors=True)
+            shutil.rmtree(store.data_dir / "speech-cache" / project_id, ignore_errors=True)
+
+    @app.delete(f"{PREFIX}/api/projects")
+    async def remove_all_projects(request: Request, body: DeleteProjectsRequest):
+        if not request.client or request.client.host not in {'127.0.0.1', '::1', 'testclient'}:
+            raise ProductError('请在本机知象删除资料。', code='local_projects_only', status=403)
+        project_ids = store.delete_all(body.fingerprint)
+        discard_project_artifacts(project_ids)
+        return {"deleted": len(project_ids)}
+
     @app.delete(f"{PREFIX}/api/projects/{{project_id}}", status_code=204)
     async def remove(project_id: str):
         store.delete(project_id)
-        delete_project_videos(store,studio_jobs,project_id)
-        shutil.rmtree(store.data_dir / "animations" / project_id, ignore_errors=True)
-        # Project IDs originate in the database, not untrusted path input.
-        shutil.rmtree(store.data_dir / "speech-cache" / project_id, ignore_errors=True)
+        discard_project_artifacts({project_id})
         return Response(status_code=204)
 
     app.mount(f"{PREFIX}/static", StaticFiles(directory=ROOT / "web"), name="static")

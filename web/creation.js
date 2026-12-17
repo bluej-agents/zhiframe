@@ -10,7 +10,7 @@ export function createCreation(dialog,request){
     $('save-state').textContent=saving?'正在保存…':dirty?'有未保存修改':'已按当前确认内容载入';
     $('characters').textContent=$('text').value.length+' 字';
   }
-  function mode(){const value=dialog.querySelector('[name=creation-mode]:checked').value;$('script-panel').hidden=value!=='self';$('ai-panel').hidden=value!=='ai';$('export-panel').hidden=value==='ai';}
+  function mode(){const value=dialog.querySelector('[name=creation-mode]:checked').value;$('script-panel').hidden=value!=='self';$('ai-panel').hidden=value!=='ai';$('export-panel').hidden=value!=='silent';}
   function showJob(job){
     if(job.project_id!==snapshot.project_id||job.revision!==snapshot.revision)throw new Error('导出版本与当前确认内容不一致。');
     rendering=['queued','running'].includes(job.status);
@@ -68,9 +68,10 @@ export function createCreation(dialog,request){
   dialog.addEventListener('close',()=>{epoch++;clearTimeout(pollTimer);clearInterval(verifyTimer);clearVideo();snapshot=null;config=null;dirty=false;$('text').value='';});
   window.addEventListener('beforeunload',e=>{if(dialog.open&&dirty){e.preventDefault();e.returnValue='';}});
   window.addEventListener('focus',()=>{if(dialog.open)void verify();});
-  return {open(value,check){
+  return {open(value,check,initialMode='self'){
+    dialog.querySelector('[name=creation-mode][value='+initialMode+']').checked=true;
     epoch++;const token=epoch;clearTimeout(pollTimer);clearInterval(verifyTimer);clearVideo();snapshot=value;validateCurrent=check;config=null;dirty=false;saving=false;rendering=false;stale=false;error('');
-    $('text').value='';$('generate').disabled=true;$('generate').textContent='正在检查导出条件…';$('redo').hidden=true;$('progress').hidden=true;$('status').textContent='正在读取当前确认内容…';actions();mode();dialog.showModal();
+    $('text').value='';$('generate').disabled=true;$('generate').textContent='正在检查导出条件…';$('redo').hidden=true;$('progress').hidden=true;$('status').textContent='正在读取当前确认内容…';actions();mode();dialog.showModal();dialog.scrollTop=0;
     const base=path();
     void Promise.allSettled([
       request(base+'/narration?revision='+value.revision,{cache:'no-store'}).then(data=>{if(token!==epoch||stale)return;savedText=data.text;$('text').value=data.text;actions();$('status').textContent=data.notice;}),
