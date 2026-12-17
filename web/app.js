@@ -394,6 +394,7 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     const index = keys.indexOf(state.editor);
     $('draft-overview').hidden = state.editor !== 'overview';
     $('content-review').hidden = state.editor !== 'review';
+    $('open-content-review').setAttribute('aria-expanded', String(state.editor === 'review'));
     const sections = Array.from($('draft-sections').children);
     sections.forEach(article => { article.hidden = article.dataset.sectionId !== state.editor; });
     $('draft-sections').hidden = !sections.some(article => !article.hidden);
@@ -407,7 +408,8 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     fitTextareas();
     if (focus) {
       const target = state.editor === 'review' ? $('review-draft') : state.editor === 'overview' ? $('draft-title') : sections.find(article => !article.hidden)?.querySelector('input');
-      if (target && !target.disabled) target.focus({ preventScroll: true });
+      if (state.editor === 'review' && target.disabled) $('content-review').focus({ preventScroll: true });
+      else if (target && !target.disabled) target.focus({ preventScroll: true });
       $('draft-heading').scrollIntoView({ block: 'nearest' });
     }
   }
@@ -568,7 +570,7 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     summary.hidden = true;
     summary.textContent = '';
     if (!p?.draft) { help.textContent = ''; return; }
-    if (missing) { help.textContent = '请先补齐并保存待补的原文依据，再核对。'; return; }
+    if (missing) { help.textContent = '请先补齐并保存原文依据，再点击「核对内容」。'; return; }
     if (state.dirty) {
       help.textContent = running ? '你已修改内容。后台核对对应修改前的版本；请先保存，再核对新内容。' : '当前内容有未保存的修改，请先保存，再核对。';
       return;
@@ -1297,6 +1299,7 @@ const { createMindmapPreview } = await import(mindmapModule.href);
   $('knowledge-map').addEventListener('close', () => $('open-groups').focus({preventScroll:true}));
   $('mindmap-preview').addEventListener('close', () => $('open-mindmap').focus({ preventScroll: true }));
   $('review-draft').addEventListener('click', reviewDraft);
+  $('open-content-review').addEventListener('click', () => selectEditor(state.editor === 'review' ? 'overview' : 'review', true));
   $('open-source').addEventListener('click', () => { openSource($('open-source')); $('source-units').focus(); $('source-panel').scrollIntoView({ block: 'nearest' }); });
   $('close-source').addEventListener('click', () => closeSource());
   $('editor-previous').addEventListener('click', () => { const keys = editorKeys(); selectEditor(keys[keys.indexOf(state.editor) - 1], true); });

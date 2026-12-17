@@ -177,6 +177,9 @@ body .site-footer { padding:20px 0; border-top:1px solid var(--line); font-size:
 .citation-option:hover { background:#edf4e8 }
 .citation-add { margin-top:7px; min-height:40px }
 .directory-item[data-missing-evidence="true"]::after { content:" · 待核对"; color:#87551f }
+.draft-heading-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:0 14px }
+.draft-heading-actions .save-state { padding-top:0 }
+.draft-heading-actions .text-button { min-height:44px; white-space:nowrap }
 .draft-ppt-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:14px 0 18px }
 .draft-ppt-tools label { font-weight:600 }
 .draft-ppt-tools select { min-height:42px; padding:8px 12px; border:1px solid #bccdbd; border-radius:8px; font:inherit; color:var(--ink); background:var(--white) }
