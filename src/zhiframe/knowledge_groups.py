@@ -33,8 +33,8 @@ class Group(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     title: str = Field(min_length=1, max_length=28)
     reason: str = Field(min_length=1, max_length=320)
-    section_ids: list[str] = Field(min_length=1, max_length=12)
-    evidence_ids: list[str] = Field(min_length=1, max_length=48)
+    section_ids: list[str] = Field(min_length=1)
+    evidence_ids: list[str] = Field(min_length=1)
 
 
 class Grouping(BaseModel):

@@ -39,40 +39,37 @@ def narrative_characters(draft: ContentDraft) -> int:
 @dataclass(frozen=True)
 class GenerationPolicy:
     source_characters: int
-    max_sections: int
     max_narrative_characters: int
     max_summary_characters: int = 70
     max_title_characters: int = 40
     max_section_title_characters: int = 24
     max_section_body_characters: int = 160
     max_quote_characters: int = 140
-    suggested_sections: int = 1
     max_output_tokens: int = 4096
 
     @classmethod
     def for_source(cls, source: ParsedSource) -> "GenerationPolicy":
         length = source_body_characters(source)
         if length < 400:
-            return cls(length, 3, 220)
+            return cls(length, 220)
         if length <= 1000:
-            return cls(length, 6, min(650, ceil(length * .62)),
-                       max_summary_characters=90, max_section_body_characters=190, suggested_sections=4)
+            return cls(length, min(650, ceil(length * .62)),
+                       max_summary_characters=90, max_section_body_characters=190)
         if length <= 2500:
-            return cls(length, 8, min(1300, max(650, ceil(length * .6))),
-                       max_summary_characters=110, max_section_body_characters=235, suggested_sections=5)
+            return cls(length, min(1300, max(650, ceil(length * .6))),
+                       max_summary_characters=110, max_section_body_characters=235)
         if length <= 6500:
-            return cls(length, 10, min(2150, max(1300, ceil(length * .44))),
+            return cls(length, min(2150, max(1300, ceil(length * .44))),
                        max_summary_characters=130, max_section_body_characters=280,
-                       suggested_sections=7, max_output_tokens=6144)
-        return cls(length, 12, min(4200, ceil(length * .42)),
+                       max_output_tokens=6144)
+        return cls(length, min(4200, ceil(length * .42)),
                    max_summary_characters=170, max_section_body_characters=360,
-                   suggested_sections=10, max_output_tokens=8192)
+                   max_output_tokens=8192)
 
     def instruction(self) -> str:
         instructions = (
             "\n本次生成约束（去掉空白后按字符计数；不要求写满）：\n"
-            f"- 建议{self.suggested_sections}至{self.max_sections}个独立重点。"
-            "独立观点较少时可以少于建议数量，不为凑数拆开同一观点。\n"
+            "- 根据原文内容决定重点数量，保留每个有实质区别的观点，合并真正重复的内容。\n"
             f"- 总标题、概述、各段标题和正文合计不超过{self.max_narrative_characters}字符；原文引文另计。\n"
             f"- 各段共享总篇幅，优先按约{self.max_narrative_characters * 4 // 5}字符规划全文，再检查总量，不要让每一段都写到上限。\n"
             f"- 总标题最多{self.max_title_characters}字符，概述最多{self.max_summary_characters}字符，概述只用一两句话交代主题，不再罗列所有重点。\n"
@@ -105,8 +102,6 @@ def generation_issues(draft: ContentDraft, policy: GenerationPolicy) -> list[str
     issues = []
     fail = issues.append
 
-    if len(draft.sections) > policy.max_sections:
-        fail(f"当前有{len(draft.sections)}个内容段，最多允许{policy.max_sections}个；请按核心问题合并重复观点。")
     if character_count(draft.title) > policy.max_title_characters:
         fail(f"总标题过长，请控制在{policy.max_title_characters}字符以内。")
     if character_count(draft.summary) > policy.max_summary_characters:

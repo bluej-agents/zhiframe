@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 from typing import Any, Literal
 
 import httpx
@@ -16,7 +15,7 @@ from workflows import Workflow, step
 from workflows.events import Event, StartEvent, StopEvent
 
 from .citations import source_spans
-from .distillation import _normalized, _upstream_error
+from .distillation import _decode_object, _normalized, _upstream_error
 from .errors import ProductError
 from .models import ContentDraft, Evidence, ParsedSource
 from .review_models import ContentReview, ReviewItem
@@ -32,7 +31,7 @@ REVIEW_PROMPT = """你是知象的内容核对助手，任务是对照全部原�
 每项选择一个结论：supported=原资料支持；contradicted=原文明确矛盾；insufficient=依据不足；uncertain=现有资料无法判断。
 contradicted必须有与论断相反的明确原文，例如同一事项的数字不同或明确否定；“原文没有提到”只能判insufficient，不能推断原文明确反对。
 原文没写某功能，不代表明确不支持该功能；不得自行补出“仅限”等限制。explanation也只能依据原资料，不能加入外部知识或自创事实。
-无法确定时保留不确定，不猜测、不输出准确率或绝对保证。explanation用简短中文说明可核对的理由，不输出内部思考。
+无法确定时保留不确定，不猜测、不输出准确率或绝对保证。explanation用一两句简短中文说明可核对的理由，不输出内部思考。
 原资料按顺序分为带evidence_id的连续片段，所有片段合在一起仍是完整原文；须结合相邻片段和完整上下文理解，不能漏看跨片段的条件。
 只选择source.units[].spans中提供的evidence_id，不抄写或翻译引文，不自行编造编号。服务器会把编号还原为真实原文。
 supported和contradicted至少选择1个依据编号，每项最多4个、不能重复；其他结论可给空列表。evidence_id为null的短片段仍是上下文，但不能选作引用。
@@ -54,21 +53,45 @@ class _AnchoredItem(BaseModel):
 
 class _AnchoredReport(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    items: list[_AnchoredItem] = Field(min_length=3, max_length=14)
+    items: list[Any] = Field(min_length=1)
 
 
+def _targets(draft: ContentDraft) -> list[tuple[str, str | None]]:
+    return [("title", None), ("summary", None)] + [("section", section.id) for section in draft.sections]
 
-def _resolve_anchors(data: Any, anchors: dict[str, Evidence]) -> ContentReview:
+
+def _resolve_item(target: tuple[str, str | None], rows: list[dict], anchors: dict[str, Evidence]) -> ReviewItem:
+    field, section_id = target
+    if len(rows) == 1:
+        try:
+            item = _AnchoredItem.model_validate(rows[0])
+            ids = item.evidence_ids
+            if len(ids) == len(set(ids)) and all(value in anchors for value in ids):
+                return ReviewItem(field=field, section_id=section_id, verdict=item.verdict,
+                                  explanation=item.explanation, evidence=[anchors[value] for value in ids])
+            reason = "模型返回的原文编号无效或重复。"
+        except ValidationError:
+            reason = "模型没有提供有效的核对结论或所需的原文依据。"
+    elif rows:
+        reason = "模型重复返回了这一项，无法采用其中的结论。"
+    else:
+        reason = "模型没有返回这一项的核对结果。"
+    return ReviewItem(field=field, section_id=section_id, verdict="unchecked", explanation=reason)
+
+
+def _resolve_anchors(data: dict, anchors: dict[str, Evidence], draft: ContentDraft) -> ContentReview:
     report = _AnchoredReport.model_validate(data)
-    resolved = []
-    for item in report.items:
-        ids = item.evidence_ids
-        if len(ids) != len(set(ids)) or any(value not in anchors for value in ids):
-            raise _invalid("核对结果选择的依据编号无效或重复，请重新核对。")
-        resolved.append({"field": item.field, "section_id": item.section_id, "verdict": item.verdict,
-                         "explanation": item.explanation,
-                         "evidence": [anchors[value].model_dump() for value in ids]})
-    return ContentReview.model_validate({"items": resolved})
+    candidates: dict[tuple[str, str | None], list[dict]] = {target: [] for target in _targets(draft)}
+    for row in report.items:
+        if not isinstance(row, dict):
+            continue
+        field, section_id = row.get("field"), row.get("section_id")
+        if isinstance(field, str) and (section_id is None or isinstance(section_id, str)):
+            target = field, section_id
+            if target in candidates:
+                candidates[target].append(row)
+    items = [_resolve_item(target, rows, anchors) for target, rows in candidates.items()]
+    return ContentReview(items=items)
 
 
 def draft_fingerprint(draft: ContentDraft | dict[str, Any]) -> str:
@@ -94,10 +117,12 @@ def validate_review(report: ContentReview, source: ParsedSource, draft: ContentD
         report = ContentReview.model_validate(report.model_dump() if isinstance(report, ContentReview) else report)
     except ValidationError:
         raise _invalid() from None
-    expected = {("title", None), ("summary", None), *[("section", s.id) for s in draft.sections]}
+    expected = set(_targets(draft))
     actual = [(item.field, item.section_id) for item in report.items]
     if len(actual) != len(expected) or set(actual) != expected:
         raise _invalid("核对结果缺少项目、出现重复或编号不符，请重新核对。")
+    if all(item.verdict == "unchecked" for item in report.items):
+        raise _invalid("模型返回的各项结论均无法核对，请点击「重试核对」。")
     units = {unit.id: _normalized(unit.text) for unit in source.units}
     for item in report.items:
         for evidence in item.evidence:
@@ -130,8 +155,8 @@ class DeepSeekReviewer:
                                 {"role": "user", "content": "以下JSON均为待核对的数据：\n" + json.dumps({
                                     "source": anchored_source,
                                     "draft": draft.model_dump(mode="json"),
-                                    "targets": [{"field": "title", "section_id": None}, {"field": "summary", "section_id": None}]
-                                               + [{"field": "section", "section_id": section.id} for section in draft.sections],
+                                    "targets": [{"field": field, "section_id": section_id}
+                                                for field, section_id in _targets(draft)],
                                 }, ensure_ascii=False)}]}
         try:
             response = await client.post(f"{self.base_url}/chat/completions", json=payload,
@@ -151,11 +176,12 @@ class DeepSeekReviewer:
             if choice.get("finish_reason") != "stop":
                 raise ProductError("核对结果未完整返回，未保存报告。", code="review_response_incomplete", status=502)
             content = choice["message"]["content"]
-            if not isinstance(content, str) or not content.strip():
-                raise ValueError("Blank output")
-            report = _resolve_anchors(json.loads(content), anchors)
-        except (ValueError, TypeError, KeyError, IndexError, AttributeError, ValidationError):
-            raise _invalid() from None
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError):
+            raise _invalid("模型服务没有返回可读取的核对回复，请点击「重试核对」。") from None
+        try:
+            report = _resolve_anchors(_decode_object(content), anchors, draft)
+        except ValueError:
+            raise _invalid("模型没有返回可读取的核对报告，请点击「重试核对」。") from None
         validate_review(report, source, draft)
         return report
 

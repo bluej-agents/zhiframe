@@ -97,7 +97,8 @@ class Store:
             )}
             if not draft or review_row["source_hash"] != row["source_hash"] or review_row["draft_fingerprint"] != draft_fingerprint(draft):
                 review["status"] = "stale"
-            review["result"] = json.loads(review_row["result_json"]) if review["status"] == "completed" and review_row["result_json"] else None
+            review["result"] = (json.loads(review_row["result_json"])
+                                if review["status"] in {"completed", "partial", "failed"} and review_row["result_json"] else None)
         reusable = None
         if row["status"] == "failed" and not draft:
             candidate = db.execute(
@@ -185,15 +186,19 @@ class Store:
             validate_evidence(draft, ParsedSource.model_validate_json(row["source_json"]))
             fingerprint = draft_fingerprint(json.loads(row["draft_json"]))
             previous = db.execute("SELECT * FROM content_reviews WHERE project_id=?", (project_id,)).fetchone()
-            if previous and previous["status"] in {"running", "completed"} and previous["draft_fingerprint"] == fingerprint and previous["source_hash"] == row["source_hash"]:
-                return self._project(db, row), False
+            prior_result = None
+            if previous and previous["draft_fingerprint"] == fingerprint and previous["source_hash"] == row["source_hash"]:
+                if previous["status"] in {"running", "completed"}:
+                    return self._project(db, row), False
+                if previous["status"] in {"partial", "failed"}:
+                    prior_result = previous["result_json"]
             timestamp = now()
-            db.execute("""INSERT INTO content_reviews(project_id,id,status,source_hash,draft_fingerprint,draft_revision,model,created_at,updated_at)
-                       VALUES(?,?,'running',?,?,?,?,?,?)
+            db.execute("""INSERT INTO content_reviews(project_id,id,status,source_hash,draft_fingerprint,draft_revision,model,created_at,updated_at,result_json)
+                       VALUES(?,?,'running',?,?,?,?,?,?,?)
                        ON CONFLICT(project_id) DO UPDATE SET id=excluded.id,status='running',source_hash=excluded.source_hash,
                        draft_fingerprint=excluded.draft_fingerprint,draft_revision=excluded.draft_revision,model=excluded.model,
-                       result_json=NULL,error=NULL,created_at=excluded.created_at,updated_at=excluded.updated_at""",
-                       (project_id, str(uuid4()), row["source_hash"], fingerprint, revision, model, timestamp, timestamp))
+                       result_json=excluded.result_json,error=NULL,created_at=excluded.created_at,updated_at=excluded.updated_at""",
+                       (project_id, str(uuid4()), row["source_hash"], fingerprint, revision, model, timestamp, timestamp, prior_result))
             return self._project(db, row), True
 
     def finish_review(self, project_id: str, run_id: str, result: ContentReview) -> bool:
@@ -207,8 +212,9 @@ class Store:
                 db.execute("UPDATE content_reviews SET status='stale',updated_at=? WHERE project_id=? AND id=?", (now(), project_id, run_id))
                 return False
             validate_review(result, ParsedSource.model_validate(json.loads(row["source_json"])), draft)
-            db.execute("UPDATE content_reviews SET status='completed',result_json=?,error=NULL,updated_at=? WHERE project_id=? AND id=?",
-                       (encoded(result.model_dump(mode="json")), now(), project_id, run_id))
+            status = "partial" if any(item.verdict == "unchecked" for item in result.items) else "completed"
+            db.execute("UPDATE content_reviews SET status=?,result_json=?,error=NULL,updated_at=? WHERE project_id=? AND id=?",
+                       (status, encoded(result.model_dump(mode="json")), now(), project_id, run_id))
             return True
 
     def fail_review(self, project_id: str, run_id: str, message: str):

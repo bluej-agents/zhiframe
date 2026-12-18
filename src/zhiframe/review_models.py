@@ -11,7 +11,7 @@ class ReviewItem(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     field: Literal["title", "summary", "section"]
     section_id: str | None = None
-    verdict: Literal["supported", "contradicted", "insufficient", "uncertain"]
+    verdict: Literal["supported", "contradicted", "insufficient", "uncertain", "unchecked"]
     explanation: str = Field(min_length=1, max_length=600)
     evidence: list[Evidence] = Field(default_factory=list, max_length=4)
 
@@ -24,9 +24,11 @@ class ReviewItem(BaseModel):
             raise ValueError("Only sections have ids")
         if self.verdict in {"supported", "contradicted"} and not self.evidence:
             raise ValueError("This verdict requires evidence")
+        if self.verdict == "unchecked" and self.evidence:
+            raise ValueError("An unchecked item cannot have evidence")
         return self
 
 
 class ContentReview(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    items: list[ReviewItem] = Field(min_length=3, max_length=14)
+    items: list[ReviewItem] = Field(min_length=3)

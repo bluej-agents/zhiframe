@@ -40,7 +40,7 @@ class ContentDraft(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     title: str = Field(min_length=1, max_length=160)
     summary: str = Field(min_length=1, max_length=1400)
-    sections: list[ContentSection] = Field(min_length=1, max_length=12)
+    sections: list[ContentSection] = Field(min_length=1)
 
     @field_validator("sections")
     @classmethod

@@ -559,9 +559,10 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     const summary = $('review-summary');
     const running = report?.status === 'running';
     const completed = report?.status === 'completed';
+    const retryable = report?.status === 'failed' || report?.status === 'partial';
     const missing = missingEvidence().length;
     button.disabled = isBusy() || !p?.draft || state.dirty || !modelReady() || running || completed || Boolean(missing);
-    button.textContent = state.operation === 'review' ? '正在开始…' : running ? '核对中…' : completed && !state.dirty ? '当前版本已核对' : report?.status === 'failed' ? '重试核对' : '核对内容';
+    button.textContent = state.operation === 'review' ? '正在开始…' : running ? '核对中…' : completed && !state.dirty ? '当前版本已核对' : retryable ? '重试核对' : '核对内容';
     $('review-busy').hidden = !running;
     $('review-error').hidden = true;
     $('review-error').textContent = '';
@@ -581,27 +582,31 @@ const { createMindmapPreview } = await import(mindmapModule.href);
       help.textContent = '这次核对没有完成，已保存的内容仍然保留。';
       $('review-error').textContent = typeof report.error === 'string' ? report.error : '暂时无法完成核对，请稍后重试。';
       $('review-error').hidden = false;
-      return;
     }
-    if (!completed || !Array.isArray(report.result?.items)) {
-      help.textContent = modelReady() ? '保存后可核对标题、概述和各条重点。每次核对会调用模型。' : '核对服务待配置。你仍可以查看原文、编辑并确认内容。';
+    if (!Array.isArray(report?.result?.items)) {
+      if (report?.status !== 'failed') help.textContent = modelReady() ? '保存后可核对标题、概述和各条重点。每次核对会调用模型。' : '核对服务待配置。你仍可以查看原文、编辑并确认内容。';
       return;
     }
     const verdicts = {
       supported: '未发现明显问题', contradicted: '可能与原文矛盾',
-      insufficient: '依据不足', uncertain: '需要人工判断',
+      insufficient: '依据不足', uncertain: '需要人工判断', unchecked: '未能核对',
     };
     const items = report.result.items;
-    const needsAttention = items.filter(item => item.verdict !== 'supported').length;
-    help.textContent = '核对对应当前已保存内容。编辑后需要保存并重新核对。';
-    summary.textContent = '已核对 ' + items.length + ' 项' + (needsAttention ? '，其中 ' + needsAttention + ' 项需要你查看。' : '，未发现明显问题。');
-    summary.className = 'review-summary' + (needsAttention ? ' attention' : '');
+    const unchecked = items.filter(item => item.verdict === 'unchecked').length;
+    const needsAttention = items.filter(item => item.verdict !== 'supported' && item.verdict !== 'unchecked').length;
+    const prefix = report.status === 'failed' ? '上次结果 · ' : '';
+    if (report.status !== 'failed') help.textContent = unchecked ? '已保留可用的核对结果。你可以对照原文，或点击「重试核对」。'
+      : '核对对应当前已保存内容。编辑后需要保存并重新核对。';
+    summary.textContent = prefix + '已核对 ' + (items.length - unchecked) + ' 项' + (needsAttention ? '，其中 ' + needsAttention + ' 项需要你查看' : '')
+      + (unchecked ? '，另有 ' + unchecked + ' 项未能核对。' : needsAttention ? '。' : '，未发现明显问题。');
+    summary.className = 'review-summary' + (needsAttention || unchecked ? ' attention' : '');
     summary.hidden = false;
     const orderedItems = items.filter(item => item.verdict !== 'supported')
       .concat(items.filter(item => item.verdict === 'supported'));
     orderedItems.forEach(item => {
       const verdict = Object.prototype.hasOwnProperty.call(verdicts, item.verdict) ? item.verdict : 'uncertain';
-      const article = element('article', 'review-item ' + verdict);
+      const article = element('article', 'review-item ' + (verdict === 'unchecked' ? 'uncertain' : verdict));
+      article.dataset.reviewVerdict = verdict;
       article.dataset.reviewField = item.field;
       if (item.section_id) article.dataset.sectionId = item.section_id;
       const heading = element('div', 'review-item-heading');

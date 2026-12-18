@@ -23,13 +23,13 @@ class Direction(BaseModel):
 
 
 class Suggestion(Direction):
-    index: int = Field(ge=1, le=12)
+    index: int = Field(ge=1)
     speech: str = Field(min_length=8, max_length=480)
 
 
 class Suggestions(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    sections: list[Suggestion] = Field(min_length=1, max_length=12)
+    sections: list[Suggestion] = Field(min_length=1)
 
 
 # Title hits outrank incidental terms in a paragraph. Prefer a neutral layout

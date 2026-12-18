@@ -29,7 +29,7 @@ def validate_complete_plan(plan: dict, snapshot: dict, audio_duration: float, *,
     draft = snapshot['draft']
     sections = plan['sections']
     count = len(draft['sections']) if required_sections is None else required_sections
-    require(1 <= count <= 12 and len(sections) == len(draft['sections']) == count,
+    require(count >= 1 and len(sections) == len(draft['sections']) == count,
             'All six confirmed sections are required' if required_sections == 6 else 'All confirmed sections are required')
     require(plan['title'] == draft['title'] and plan['summary'] == draft['summary'], 'Title/summary mismatch')
     require(len({s['id'] for s in sections}) == count, 'Duplicate section ids')
