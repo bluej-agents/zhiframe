@@ -100,7 +100,7 @@ def main():
             subprocess.run([npm, "exec", "--", "playwright", "install", "chromium"], check=True)
         subprocess.run([str(python), "scripts/check_local.py", "--video"], check=True)
     print("安装完成。下一步：Windows 双击 start-windows.cmd；Mac 在终端运行 sh start-macos.command。")
-    print("看到“知象已启动”后打开对应网址，再点“设置”配置大模型（DeepSeek / OpenAI / Gemini / Ollama）。保存设置不会请求模型。")
+    print("看到“知象已启动”后打开对应网址，再点“设置”配置大模型（DeepSeek / 通义千问 / 智谱 GLM / Kimi / OpenAI / Gemini / Ollama 等）。保存设置不会请求模型。")
 
 
 if __name__ == "__main__":

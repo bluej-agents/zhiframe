@@ -127,8 +127,10 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     $('review-pptx').disabled = locked || !confirmed;
     $('ppt-templates').disabled = locked || !confirmed;
     $('ppt-mode').disabled = locked || !confirmed;
+    const provider = state.config?.provider || '大模型';
+    const isLocalModel = state.config?.provider_id === 'ollama';
     $('ppt-ai').disabled = !modelReady();
-    $('ppt-ai').textContent = modelReady() ? 'AI 辅助 · 可能收费' : 'AI 辅助 · 需配置 DeepSeek';
+    $('ppt-ai').textContent = modelReady() ? (isLocalModel ? 'AI 辅助 · 本机模型' : 'AI 辅助 · 可能收费') : 'AI 辅助 · 需配置大模型';
     $('export-pptx').textContent = state.operation === 'pptx' ? '正在生成…' : '直接导出 PPTX';
     $('review-pptx').textContent = state.operation === 'ppt-preview' ? '正在准备预览…' : '预览并编辑';
     $('edit-content').disabled = locked;
@@ -145,16 +147,19 @@ const { createMindmapPreview } = await import(mindmapModule.href);
       : p?.status === 'confirmed' ? '需要调整？直接编辑，保存后重新确认。' : '检查原文依据，确认你希望保留的内容。';
     if (p && p.status !== 'distilling') {
       $('distill-description').textContent = modelReady()
-        ? '点击后会把资料文本发送给 DeepSeek，费用由你的 API 账户承担。提炼后可逐条核对原文。'
-        : '资料已保存在本机。配置 DeepSeek Key 后，返回这里继续提炼。';
+        ? (isLocalModel
+          ? `点击后会调用本机 ${provider} 提炼重点。提炼后可逐条核对原文。`
+          : `点击后会把资料文本发送给 ${provider}，费用由你的 API 账户承担。提炼后可逐条核对原文。`)
+        : `资料已保存在本机。配置 ${provider} 后，返回这里继续提炼。`;
     }
     renderReview();
   }
 
   function renderConfig() {
     const ready = modelReady();
+    const provider = state.config?.provider || '大模型';
     $('model-status').className = 'model-status ' + (ready ? 'ready' : 'offline');
-    $('model-status').lastElementChild.textContent = ready ? 'DeepSeek 已配置 · 未联网验证' : 'DeepSeek 待配置';
+    $('model-status').lastElementChild.textContent = ready ? `${provider} 已配置 · 未联网验证` : `${provider} 待配置`;
     updateActions();
   }
   async function loadConfig() {
@@ -1075,7 +1080,7 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     $('ppt-help').textContent = {
       smart: '按内容匹配版式与插画，逐页口播初稿写入备注，也可下载 Word 和 TXT。全程在本机完成。',
       classic: '按固定顺序使用模板，备注保留确认正文及依据，不单独生成口播稿。全程在本机完成。',
-      ai: '让 DeepSeek 建议版式、插画和重点页口播。可能产生模型费用，发送前会请你确认。'
+      ai: `让 ${state.config?.provider || '大模型'} 建议版式、插画和重点页口播。可能产生模型费用，发送前会请你确认。`
     }[$('ppt-mode').value];
   }
 
@@ -1093,7 +1098,8 @@ const { createMindmapPreview } = await import(mindmapModule.href);
   }
 
   function acceptPresentationCharge(mode) {
-    return mode !== 'ai' || window.confirm('若没有可复用的策划，将把已确认的标题、概述和重点正文发送给 DeepSeek 一次，可能产生 API 费用。是否继续？');
+    const provider = state.config?.provider || '当前大模型';
+    return mode !== 'ai' || window.confirm(`若没有可复用的策划，将把已确认的标题、概述和重点正文发送给 ${provider} 一次，可能产生 API 费用。是否继续？`);
   }
 
   function presentationPath(project) {

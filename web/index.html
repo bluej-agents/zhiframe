@@ -99,7 +99,7 @@
         <div><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><div><h2>重点提炼</h2><p>逐条回看原文依据</p></div></div>
         <div><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg><div><h2>思维导图</h2><p>按顺序或主题展开</p></div></div>
         <div><svg class="ico" aria-hidden="true"><use href="#i-script"/></svg><div><h2>讲解文案</h2><p>自由编辑，下载文本</p></div></div>
-        <div><svg class="ico" aria-hidden="true"><use href="#i-film"/></svg><div><h2>讲解动画</h2><p>导出无声 MP4</p></div></div>
+        <div><svg class="ico" aria-hidden="true"><use href="#i-film"/></svg><div><h2>讲解动画</h2><p>导出有声或无声 MP4</p></div></div>
       </div>
       <div id="home-library"></div>
       <details class="limits"><summary>资料要求与隐私说明</summary><p>支持可选中文字的 PDF（单次最多 100 页，超长可指定页码范围）、Word .docx、Markdown (.md) 和 TXT，也可直接粘贴文本。每份最多 8 万字，不支持扫描件。读取后的资料保存在本机。提炼、核对或生成分组时，会向你配置的大模型发送相关内容（本机 Ollama 除外）。</p><a class="sample-download" href="/zhiframe/api/demo-source" download>下载英文练习资料（TXT） ↙</a></details>
@@ -193,7 +193,7 @@
             <p id="reusable-draft-summary"></p>
             <button id="open-reusable-draft" class="button secondary" type="button">打开同一文件的已有草稿</button>
           </div>
-          <section id="distill-panel" class="distill-panel" aria-labelledby="distill-title"><div><span class="small-label">下一步</span><h3 id="distill-title">让知象提炼重点</h3><p id="distill-description">提炼后，你可以检查每条内容的原文依据，再进行编辑。</p><a id="configure-model" class="button secondary" href="/zhiframe/settings" hidden>去配置 DeepSeek Key</a></div><button id="distill" class="button primary" type="button">提炼重点 <span aria-hidden="true">→</span></button></section>
+          <section id="distill-panel" class="distill-panel" aria-labelledby="distill-title"><div><span class="small-label">下一步</span><h3 id="distill-title">让知象提炼重点</h3><p id="distill-description">提炼后，你可以检查每条内容的原文依据，再进行编辑。</p><a id="configure-model" class="button secondary" href="/zhiframe/settings" hidden>去配置大模型</a></div><button id="distill" class="button primary" type="button">提炼重点 <span aria-hidden="true">→</span></button></section>
           <div id="busy-state" class="busy-state" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span><div><strong>知象正在整理这份资料</strong><p>正在提炼重点并核对原文依据，可以保留页面等待。离开后也能从最近资料继续。</p></div></div>
           <section id="draft-panel" class="draft-panel" aria-labelledby="draft-heading" hidden>
             <div class="section-header draft-heading">
@@ -379,7 +379,7 @@
     <div class="knowledge-toolbar"><button data-knowledge="generate" class="button primary" type="button" disabled>正在检查分组…</button><span data-knowledge="status" role="status" aria-live="polite"></span></div>
     <p data-knowledge="error" class="inline-error" role="alert" hidden></p>
     <div data-knowledge="result" class="knowledge-workspace" hidden><section class="knowledge-board" aria-label="有层次的思维导图"><div class="knowledge-board-heading"><span>知象</span><span data-knowledge="count"></span></div><div data-knowledge="canvas" class="knowledge-canvas" tabindex="0" aria-label="可滚动的知识分组全图"></div><div class="knowledge-transport"><button data-knowledge="play" class="button secondary" type="button">播放展开</button><button data-knowledge="all" class="button secondary" type="button">查看全图</button><span>点击分组看理由，点击重点看全文</span></div></section><aside data-knowledge="detail" class="knowledge-detail" tabindex="0" aria-label="分组理由与原文依据"></aside></div>
-    <p class="knowledge-footnote">这里只预览内容结构，不生成配音或视频。首次整理会调用DeepSeek；已有结果可直接查看。</p>
+    <p class="knowledge-footnote">这里只预览内容结构，不生成配音或视频。首次整理会调用你配置的大模型；已有结果可直接查看。</p>
   </dialog>
   <dialog id="creation-dialog" class="creation-dialog" aria-labelledby="creation-title"><header class="creation-header"><div><p class="eyebrow">05 · 导出成果</p><h2 id="creation-title">制作与导出</h2></div><button data-create="close" class="button secondary" type="button" autofocus>关闭</button></header>
   <p data-create="status" role="status" aria-live="polite"></p><p data-create="error" class="inline-error" role="alert" hidden></p>

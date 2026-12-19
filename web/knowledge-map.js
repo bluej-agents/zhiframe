@@ -85,7 +85,7 @@ export function createKnowledgeMap(dialog, request) {
       $('count').textContent=`${plan.groups.length} 组 / ${plan.sections.length} 条重点`;
       selection=null;draw();detail('root','root');
     }else{
-      clearResult();$('status').textContent=job?.status==='running'?'正在分析共同主题与引用依据，可以关闭后再回来查看。':result.model_ready?'点击整理，生成可核对的分组建议。':'DeepSeek待配置，已有确认内容保持不变。';
+      clearResult();$('status').textContent=job?.status==='running'?'正在分析共同主题与引用依据，可以关闭后再回来查看。':result.model_ready?'点击整理，生成可核对的分组建议。':'大模型待配置，已有确认内容保持不变。';
       if(job?.status==='failed'){$('error').textContent=job.error;$('error').hidden=false;}
     }
     return job?.status==='running';
