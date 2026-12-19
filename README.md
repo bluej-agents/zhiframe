@@ -105,19 +105,19 @@ ffmpeg -version
 ffprobe -version
 ```
 
-然后按需要运行安装命令：
+然后运行一条安装命令即可同时配好无声动画与免费免 Key 有声动画：
 
-- **无声动画 + 免费免 Key AI 有声动画（推荐）**：
-  - Mac：`python3.15 scripts/install_local.py --with-video --with-voice`
-  - Windows：`py -3.15 scripts/install_local.py --with-video --with-voice`
-- 仅安装无声动画依赖时可只加 `--with-video`；后续补装免费语音依赖（`edge-tts`）可单独运行 `--with-voice`。
+- **Mac**：`python3.15 scripts/install_local.py --with-video`
+- **Windows**：`py -3.15 scripts/install_local.py --with-video`
+
+该命令会自动安装 Playwright、`edge-tts`（免费中文语音依赖）并检查编码器；后续如需单独补装 `edge-tts` 仍支持 `--with-voice`。
 
 安装 `--with-video` 时，脚本会**优先自动检测并复用本机已安装的 Chrome 或 Edge**（写入 `.env` 的 `ZHIFRAME_CHROMIUM`），免去下载数百 MB 的 Playwright Chromium；未检测到本机浏览器（或显式传入 `--download-chromium`）时才会下载 Playwright Chromium。Linux 的浏览器系统库需自行按 Playwright 官方说明配置，本版未在 Linux 验收。
 
 工具没有加入 Path 时，可在本机 `.env` 填写 `ZHIFRAME_NODE`、`ZHIFRAME_FFMPEG`、`ZHIFRAME_FFPROBE` 的完整路径；已有 Chrome / Edge 也可用 `ZHIFRAME_CHROMIUM` 指定其可执行文件。路径含空格时用双引号。不要直接改源码或分享这些本机路径。
 
-- **无配音动画 MP4**：720p / 30fps，带字幕，按确认顺序展示全部重点，画面放不下时自动分页，最长支持 600 秒。
-- **免费免 Key 有声动画 MP4（Edge-TTS）**：安装 `--with-voice` 后，在「制作动画 → AI 有声动画」中可直接选择 4 种免费中文音色（云希、晓晓、云健、晓伊）和语速（0.9x–1.2x），自动联网合成中文配音、语音同步 `.srt` 字幕与带声轨的 720p MP4（单次最多 12,000 字讲解内容，无需申请 API Key）。
+- **无配音动画 MP4**：720p / 30fps，带字幕，按确认顺序展示全部重点，画面放不下时自动分页，最长支持 600 秒，全程本机离线合成。
+- **免费免 Key 有声动画 MP4（Edge-TTS）**：安装 `--with-video` 后，在「制作动画 → AI 有声动画」中可直接选择 4 种免费中文音色（云希、晓晓、云健、晓伊）和语速（0.9x–1.2x），自动合成中文配音、语音同步 `.srt` 字幕与带声轨的 720p MP4（单次最多 12,000 字讲解内容，无需申请 API Key）。**隐私说明**：点击生成后，程序会将已确认的标题、概述与重点正文发送至微软 Edge 在线语音服务合成配音；如资料涉及保密或敏感信息，请改用「无配音动画」配合网页提词器自行口播（搭配本机 Ollama 可实现全流程数据不出本机）。
 
 ## 4. 可选的 MiniMax 配音设置
 
@@ -136,7 +136,7 @@ ffprobe -version
 - Mac 官方 Python 安装器出现 `CERTIFICATE_VERIFY_FAILED`：打开“应用程序 → Python 3.15 → Install Certificates.command”，完成证书安装后重试；Homebrew 等其他来源按其安装说明处理。
 - 已保存但 Key 输入框为空：这是防回显设计，看“已配置 · 未联网验证”状态即可；不要因为输入框为空反复申请新 Key。不要删除 `.env` 解决依赖问题。
 - 动画失败：在 Mac 运行 `.venv/bin/python scripts/check_local.py --video`，Windows 运行 `.venv\Scripts\python.exe scripts\check_local.py --video`。缺工具时按「可选的动画与免费语音导出」一节配置。
-- 有声动画提示缺少 `edge-tts`：重新运行带 `--with-voice` 的安装脚本，或在虚拟环境执行 `.venv/bin/python -m pip install "edge-tts>=6.1"`；合成阶段需要可访问微软 Edge 语音服务的网络环境。
+- 有声动画提示缺少 `edge-tts`：重新运行带 `--with-video`（或 `--with-voice`）的安装脚本，或在虚拟环境执行 `.venv/bin/python -m pip install "edge-tts>=6.1"`；合成阶段需要可访问微软 Edge 语音服务的网络环境。
 - PowerShell 提示禁止 npm.ps1：使用 `npm.cmd`，无需放宽系统脚本执行策略。
 
 上传后的提取文字、草稿、确认、自定义 PPT 模板和产物保存在本机 `.zhiframe/`；原上传文档不另行长期保留。这个目录可能含敏感内容，不能因为叫“本地”就认为没有落盘。删除项目可删除对应资料；卸载前先停止服务，确认不再需要后删除整个解压文件夹（包括 `.env`、`.zhiframe` 和 `.venv`）。升级请解压到新目录，先备份旧目录中的本机资料和配置；不要用覆盖安装或复制旧数据库试探迁移。平台入口仅记录点击，不接收你本机的资料、任务成功数、用量或生成结果。
