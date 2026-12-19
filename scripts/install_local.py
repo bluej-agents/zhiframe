@@ -54,8 +54,8 @@ def _ensure_env_chromium(env_path: Path, browser_path: str) -> bool:
 
 def main():
     parser = argparse.ArgumentParser(description="知象本机安装；不会请求模型或配音服务")
-    parser.add_argument("--with-video", action="store_true", help="同时安装动画渲染依赖（需先安装 Node 和 FFmpeg）")
-    parser.add_argument("--with-voice", action="store_true", help="同时安装免费免 Key 语音依赖 edge-tts")
+    parser.add_argument("--with-video", action="store_true", help="同时安装动画渲染与免费语音依赖 edge-tts（需先安装 Node 和 FFmpeg）")
+    parser.add_argument("--with-voice", action="store_true", help="单独安装免费免 Key 语音依赖 edge-tts（--with-video 已自动包含）")
     parser.add_argument("--download-chromium", action="store_true", help="即使本机已有 Chrome/Edge 也强制下载 Playwright Chromium")
     args = parser.parse_args()
     if sys.version_info < (3, 11):
@@ -73,7 +73,7 @@ def main():
     subprocess.run([str(python), "-m", "pip", "install", "-r", "requirements.lock"], check=True)
     # Editable source install keeps web/ and renderer scripts next to src/.
     subprocess.run([str(python), "-m", "pip", "install", "-e", ".", "--no-deps"], check=True)
-    if args.with_voice:
+    if args.with_voice or args.with_video:
         print("正在安装免费免 Key 语音依赖 edge-tts……", flush=True)
         subprocess.run([str(python), "-m", "pip", "install", "edge-tts>=6.1"], check=True)
     print("第 3/3 步：准备本机设置……", flush=True)

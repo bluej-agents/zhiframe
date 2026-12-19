@@ -844,9 +844,9 @@ def create_app(settings: Settings | None = None, provider_factory: Callable | No
             'input_digest': digest(prepared),
             'job': latest_project_video(studio_jobs, prepared),
             'notice': (
-                '使用免费免 Key 的 Edge-TTS 自动合成中文配音与同步字幕，再与思维导图动画合成为有声 MP4。'
+                '使用免费免 Key 的 Edge-TTS 自动合成中文配音与同步字幕，再与思维导图动画合成为有声 MP4。点击生成后，会将已确认的标题、概述与重点正文发送至微软 Edge 在线语音服务；如涉及保密或敏感资料，请改用「无配音动画」配合网页提词器自行口播。'
                 if available
-                else '尚未安装免费语音依赖 edge-tts。请运行 .venv/bin/python -m pip install edge-tts 后即可使用。'
+                else '尚未安装免费语音依赖 edge-tts。请运行 scripts/install_local.py --with-video（或 --with-voice）后即可使用。'
             ),
         }
 

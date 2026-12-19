@@ -148,8 +148,8 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     if (p && p.status !== 'distilling') {
       $('distill-description').textContent = modelReady()
         ? (isLocalModel
-          ? `点击后会调用本机 ${provider} 提炼重点。提炼后可逐条核对原文。`
-          : `点击后会把资料文本发送给 ${provider}，费用由你的 API 账户承担。提炼后可逐条核对原文。`)
+          ? `点击后会调用本机 ${provider} 提炼重点，资料文本不会离开这台电脑。提炼后可逐条核对原文。`
+          : `点击后会把提取出的资料文本发送给 ${provider}，费用由你的 API 账户承担。请勿上传保密或敏感资料（如需数据不出本机，可在「设置」改用本机 Ollama）。`)
         : `资料已保存在本机。配置 ${provider} 后，返回这里继续提炼。`;
     }
     renderReview();
