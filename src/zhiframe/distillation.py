@@ -20,6 +20,7 @@ from workflows.events import Event, StartEvent, StopEvent
 
 from .citations import citation_hints, source_spans
 from .errors import ProductError
+from .llm import chat_headers, chat_payload, require_model_credentials
 from .models import ContentDraft, Evidence, ParsedSource
 from .quality import GenerationPolicy, generation_issues, validate_generation
 
@@ -291,12 +292,11 @@ class DeepSeekDistiller:
         self._client = client
 
     async def distill(self, source: ParsedSource) -> ContentDraft:
-        if not self._api_key:
-            raise ProductError(
-                "尚未配置 DeepSeek 密钥，请先在本机配置后再提炼。",
-                code="model_not_configured",
-                status=503,
-            )
+        require_model_credentials(
+            self._api_key,
+            self.base_url,
+            "尚未配置大模型密钥，请先在本机设置后再提炼。",
+        )
         _validate_source_length(source)
         if self._client is not None:
             return await self._distill_with_client(self._client, source)
@@ -320,18 +320,17 @@ class DeepSeekDistiller:
         ]
         pending = None
         for attempt in range(2):
-            payload = {
-                "model": self.model,
-                "messages": messages,
-                "thinking": {"type": "disabled"},
-                "response_format": {"type": "json_object"},
-                "max_tokens": policy.max_output_tokens if pending is None else 2048,
-                "stream": False,
-            }
+            payload = chat_payload(
+                model=self.model,
+                messages=messages,
+                base_url=self.base_url,
+                max_tokens=policy.max_output_tokens if pending is None else 2048,
+                json_mode=True,
+            )
             try:
                 response = await client.post(
                     f"{self.base_url}/chat/completions",
-                    headers={"Authorization": f"Bearer {self._api_key}"},
+                    headers=chat_headers(self._api_key),
                     json=payload,
                     timeout=httpx.Timeout(75.0, connect=15.0),
                 )

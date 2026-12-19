@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .distillation import _upstream_error
 from .errors import ProductError
+from .llm import chat_headers, chat_payload
 from .models import ContentDraft, ContentSection
 
 
@@ -181,11 +182,16 @@ class DeepSeekPlanner:
         async with httpx.AsyncClient(timeout=httpx.Timeout(85, connect=12)) as client:
             response = await client.post(
                 self.config.base_url.rstrip('/') + '/chat/completions',
-                headers={'Authorization': 'Bearer ' + self.config.api_key},
-                json={'model': self.config.model, 'thinking': {'type': 'disabled'},
-                      'response_format': {'type': 'json_object'}, 'max_tokens': 4096, 'stream': False,
-                      'messages': [{'role': 'system', 'content': PROMPT},
-                                   {'role': 'user', 'content': json.dumps(data, ensure_ascii=False)}]})
+                headers=chat_headers(self.config.api_key),
+                json=chat_payload(
+                    model=self.config.model,
+                    base_url=self.config.base_url,
+                    provider=getattr(self.config, 'provider', ''),
+                    max_tokens=4096,
+                    json_mode=True,
+                    messages=[{'role': 'system', 'content': PROMPT},
+                              {'role': 'user', 'content': json.dumps(data, ensure_ascii=False)}],
+                ))
         if response.is_error:
             raise _upstream_error(response.status_code)
         choice = response.json()['choices'][0]

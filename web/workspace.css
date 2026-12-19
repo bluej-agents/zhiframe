@@ -29,7 +29,8 @@ body .site-footer { padding:20px 0; border-top:1px solid var(--line); font-size:
 #model-setup { margin-top:4px }
 #model-setup a, .sample-download { color:var(--green); text-underline-offset:3px }
 .hero-scene { width:100%; display:block; overflow:visible }
-.features, .outputs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
+.features { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
+.outputs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
 .features { padding:26px 0; border:1px solid var(--line); border-radius:20px; background:#fffef8 }
 .features > div { display:flex; gap:15px; align-items:center; justify-content:center; padding:0 10px }
 .features > div + div { border-left:1px solid var(--line) }
@@ -96,7 +97,7 @@ body .site-footer { padding:20px 0; border-top:1px solid var(--line); font-size:
 .presentation-export { display:grid; grid-template-columns:1fr auto; align-items:center; gap:16px; margin-top:16px; background:#edf4e8; padding:20px 24px; border-radius:18px }
 .presentation-export h2 { margin:0; font-size:18px; color:var(--ink) }
 .presentation-export p { margin:5px 0 0; font-size:14px; line-height:1.6; color:#486555 }
-#ppt-templates { grid-column:1/-1; margin:0; padding:0; min-width:0; border:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px }
+#ppt-templates { grid-column:1/-1; margin:0; padding:0; min-width:0; border:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px }
 .ppt-mode, .script-heading { display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:14px; color:var(--green) }
 .ppt-mode select { border:1px solid #bacdbd; border-radius:10px; font:inherit; padding:10px; background:var(--white); color:var(--ink); max-width:100% }
 .ppt-export-actions { display:flex; align-items:center; justify-content:flex-end; gap:12px; flex-wrap:wrap }
@@ -114,11 +115,12 @@ body .site-footer { padding:20px 0; border-top:1px solid var(--line); font-size:
 #ppt-templates label:focus-within { outline:2px solid var(--green); outline-offset:3px }
 #ppt-templates label > span:last-child { display:flex; align-items:center; gap:8px; margin:9px 8px 6px; font-size:15px; font-weight:600 }
 #ppt-templates input { width:16px; height:16px; margin:0; accent-color:var(--green); cursor:pointer; flex:none }
-.ppt-cover { display:flex; align-items:center; container-type:inline-size; aspect-ratio:16/9; position:relative; isolation:isolate; padding-left:7%; font-size:clamp(16px,2.1vw,29px); font-weight:750; border-radius:9px; overflow:hidden }
+.ppt-cover { display:flex; align-items:center; container-type:inline-size; aspect-ratio:16/9; position:relative; isolation:isolate; padding-left:7%; font-size:clamp(15px,1.75vw,24px); font-weight:750; border-radius:9px; overflow:hidden; border:1px solid rgba(24,34,48,.08) }
 .ppt-cover img { position:absolute; inset:0; width:100%; height:100%; z-index:-1 }
-.ppt-cover.pine { font-family:"Songti SC",SimSun,serif; padding-bottom:15%; background:#fff1d9 }
-.ppt-cover.tech { color:#69f5ee; background:#060d20 }
-.ppt-cover.edu { color:#214ac4; background:#fff9e9 }
+.ppt-cover.swiss { color:#ffffff; background:#2b2582; text-shadow:0 2px 12px rgba(18,14,68,.45) }
+.ppt-cover.pine { font-family:"Songti SC",SimSun,serif; padding-bottom:15%; background:#f7f2e7; color:#123f34 }
+.ppt-cover.tech { padding-left:9%; color:#182230; background:#ffffff }
+.ppt-cover.edu { font-family:"Songti SC",SimSun,serif; justify-content:center; padding-left:0; color:#ffffff; background:#5f769b; text-shadow:0 2px 10px rgba(24,38,66,.28) }
 @media(max-width:760px) {
   .presentation-export { padding:16px; grid-template-columns:minmax(0,1fr); gap:12px }
   #ppt-templates { grid-template-columns:minmax(0,1fr); gap:8px }
@@ -188,7 +190,8 @@ body .site-footer { padding:20px 0; border-top:1px solid var(--line); font-size:
   .features > div { gap:10px }
   .features .ico { width:44px; height:44px; padding:10px; border-radius:13px }
   .features p { font-size:12px }
-  .outputs { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .outputs { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  #ppt-templates { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .outputs h2 { margin-top:10px }
   .outputs p { margin-bottom:16px }
 }

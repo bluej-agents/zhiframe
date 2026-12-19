@@ -702,6 +702,10 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     renderProgress(); renderRecent(); updateActions();
     fitTextareas();
     if (project.status === 'confirmed' && (!sameProject || state.operation === 'confirm' || state.operation === 'open')) showResults();
+    if (project.status === 'confirmed' && !customTemplatesLoaded) {
+      customTemplatesLoaded = true;
+      void loadCustomTemplates();
+    }
     schedulePoll();
   }
 
@@ -782,11 +786,13 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     }
   }
 
-  async function upload(file) {
+  let pendingPdfFile = null;
+
+  async function upload(file, pageRange = null) {
     if (!file || state.operation) return;
     if (!canLeave()) return;
     const extension = file.name.split('.').pop().toLowerCase();
-    if (!['pdf', 'docx', 'txt'].includes(extension)) { notice(extension === 'doc' ? '暂不支持旧版 .doc，请在 Word 中另存为 .docx 后上传。' : '请选择 PDF、Word（.docx）或 TXT 资料。'); return; }
+    if (!['pdf', 'docx', 'txt', 'md', 'markdown'].includes(extension)) { notice(extension === 'doc' ? '暂不支持旧版 .doc，请在 Word 中另存为 .docx 后上传。' : '请选择 PDF、Word（.docx）、Markdown（.md）或 TXT 资料。'); return; }
     const maxBytes = state.config?.limits?.max_file_bytes || state.config?.limits?.max_bytes || 8 * 1024 * 1024;
     if (file.size > maxBytes) { notice('这份资料超过 8 MB，请精简后再上传。'); return; }
     if (!file.size) { notice('这份文件是空的，请选择有内容的资料。'); return; }
@@ -796,15 +802,57 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     updateActions();
     $('upload-prompt').textContent = '正在读取 ' + file.name;
     const form = new FormData(); form.append('file', file);
+    if (pageRange?.start) form.append('page_start', String(pageRange.start));
+    if (pageRange?.end) form.append('page_end', String(pageRange.end));
     try {
       const project = await api('/projects', { method: 'POST', body: form });
+      pendingPdfFile = null;
+      if ($('pdf-range-dialog')?.open) $('pdf-range-dialog').close();
       ++state.selection;
       renderProject(project);
       await loadProjects(true);
       notice('');
       focusTop($('workspace'));
-    } catch (error) { notice(error.message); }
+    } catch (error) {
+      if (extension === 'pdf' && ['too_many_pdf_pages', 'text_too_long', 'invalid_page_range'].includes(error.code) && $('pdf-range-dialog')) {
+        pendingPdfFile = file;
+        $('pdf-range-desc').textContent = error.message;
+        $('pdf-range-error').hidden = true;
+        if (!$('pdf-range-dialog').open) $('pdf-range-dialog').showModal();
+      } else {
+        notice(error.message);
+      }
+    }
     finally { if (!state.project) progress.hidden = true; state.operation = null; $('file-input').value = ''; $('upload-prompt').textContent = uploadHint; updateActions(); schedulePoll(); }
+  }
+
+  async function submitPaste(event) {
+    event.preventDefault();
+    if (state.operation) return;
+    const text = $('paste-body').value.trim();
+    const title = $('paste-title').value.trim() || '粘贴资料';
+    if (!text) { $('paste-error').textContent = '请先粘贴需要整理的正文内容。'; $('paste-error').hidden = false; return; }
+    $('paste-error').hidden = true;
+    state.operation = 'upload';
+    updateActions();
+    try {
+      const project = await api('/projects/paste', { method: 'POST', body: JSON.stringify({ title, text }) });
+      $('paste-dialog').close();
+      $('paste-title').value = '';
+      $('paste-body').value = '';
+      ++state.selection;
+      renderProject(project);
+      await loadProjects(true);
+      notice('');
+      focusTop($('workspace'));
+    } catch (error) {
+      $('paste-error').textContent = error.message;
+      $('paste-error').hidden = false;
+    } finally {
+      state.operation = null;
+      updateActions();
+      schedulePoll();
+    }
   }
 
   async function distill() {
@@ -1080,6 +1128,13 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     $('ppt-speech').value = review.scripts[index];
     $('ppt-speech-source').textContent = page.pending_evidence ? '待核对 · 本页暂缺原文依据'
       : page.ai ? 'AI 初稿 · 请对照幻灯片核对' : '可改写、增补过渡句，也可留空跳过本页。';
+    const layoutSelect = $('ppt-page-layout');
+    if (layoutSelect) {
+      const canSwitch = Boolean(page.section_index) && review.mode !== 'classic';
+      layoutSelect.disabled = !canSwitch;
+      layoutSelect.value = canSwitch ? (review.layoutOverrides?.[String(page.section_index)] || page.layout_override || 'auto') : 'auto';
+    }
+    if ($('ppt-footer-input')) $('ppt-footer-input').value = review.footerText || '';
     updatePptReviewEditor();
   }
 
@@ -1096,8 +1151,9 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     if (isBusy() || project?.status !== (isDraft ? 'awaiting_review' : 'confirmed') || state.dirty) return;
     const mode = isDraft ? 'smart' : $('ppt-mode').value;
     const template = isDraft ? $('draft-ppt-template').value : $('ppt-templates').querySelector('input:checked').value;
+    const customTemplateId = isDraft ? null : ($('custom-ppt-select')?.value || null);
     const source = isDraft ? 'draft' : 'confirmed';
-    const key = [project.id, project.revision, source, template, mode].join('/');
+    const key = [project.id, project.revision, source, template, customTemplateId || '', mode].join('/');
     const errorBox = $(isDraft ? 'draft-ppt-error' : 'preview-error');
     errorBox.hidden = true;
     let review = presentationReviews.get(key);
@@ -1108,12 +1164,16 @@ const { createMindmapPreview } = await import(mindmapModule.href);
       try {
         const result = await api(presentationPath(project) + '/preview', {
           method: 'POST',
-          body: JSON.stringify({revision: project.revision, template, mode, source, allow_charge: mode === 'ai'})
+          body: JSON.stringify({
+            revision: project.revision, template, mode, source, allow_charge: mode === 'ai',
+            ...(customTemplateId ? { custom_template_id: customTemplateId } : {}),
+          })
         });
         if (state.project !== project || state.dirty) return;
         const sameSlides = review?.pages.length === result.pages.length &&
           result.pages.every((page, index) => page.svg === review.pages[index].svg);
         review = {...result, projectId: project.id, revision: project.revision,
+          templateId: template, customTemplateId, mode, source, layoutOverrides: {}, footerText: '',
           index: sameSlides ? review.index : 0,
           scripts: sameSlides ? review.scripts : result.pages.map(page => page.speech)};
         presentationReviews.set(key, review);
@@ -1151,6 +1211,72 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     const trigger = pptReviewTrigger(activeReview?.is_draft);
     activeReview = null;
     trigger.focus({preventScroll: true});
+  });
+  async function refreshReviewStyle(nextOverrides, nextFooter) {
+    const review = activeReview;
+    const project = state.project;
+    if (!review || !project || state.operation) return;
+    const keepIndex = review.index;
+    const editedMap = new Map(review.pages.map((p, i) => [p.section_index ? `s:${p.section_index}:${i}` : `p:${i}`, {
+      edited: review.scripts[i] !== p.speech, text: review.scripts[i]
+    }]));
+    state.operation = 'ppt-preview';
+    $('ppt-review-error').hidden = true;
+    if ($('ppt-page-layout')) $('ppt-page-layout').disabled = true;
+    if ($('ppt-apply-style')) $('ppt-apply-style').disabled = true;
+    try {
+      const result = await api(presentationPath(project) + '/preview', {
+        method: 'POST',
+        body: JSON.stringify({
+          revision: review.revision,
+          template: review.templateId,
+          mode: review.mode,
+          source: review.source,
+          allow_charge: review.mode === 'ai',
+          footer_text: nextFooter,
+          layout_overrides: nextOverrides,
+          ...(review.customTemplateId ? { custom_template_id: review.customTemplateId } : {}),
+        }),
+      });
+      const updated = {
+        ...review,
+        ...result,
+        layoutOverrides: { ...nextOverrides },
+        footerText: nextFooter,
+        index: Math.min(keepIndex, result.pages.length - 1),
+        scripts: result.pages.map((p, i) => {
+          const prev = editedMap.get(p.section_index ? `s:${p.section_index}:${i}` : `p:${i}`);
+          return prev?.edited ? prev.text : p.speech;
+        }),
+      };
+      const key = [project.id, review.revision, review.source, review.templateId, review.mode].join('/');
+      presentationReviews.set(key, updated);
+      activeReview = updated;
+      $('ppt-review-meta').textContent = updated.template + ' · ' + updated.pages.length + ' 页';
+      const choices = updated.pages.map((page, index) => new Option(pageHeading(page), String(index)));
+      $('ppt-page-select').replaceChildren(...choices);
+      showReviewSlide(updated.index);
+    } catch (error) {
+      $('ppt-review-error').textContent = presentationError(error, review.is_draft);
+      $('ppt-review-error').hidden = false;
+    } finally {
+      state.operation = null;
+      if ($('ppt-apply-style')) $('ppt-apply-style').disabled = false;
+      updateActions();
+    }
+  }
+
+  $('ppt-page-layout')?.addEventListener('change', () => {
+    const review = activeReview;
+    const page = review?.pages?.[review.index];
+    if (!page?.section_index) return;
+    const next = { ...(review.layoutOverrides || {}), [String(page.section_index)]: $('ppt-page-layout').value };
+    void refreshReviewStyle(next, review.footerText || '');
+  });
+  $('ppt-apply-style')?.addEventListener('click', () => {
+    const review = activeReview;
+    if (!review) return;
+    void refreshReviewStyle(review.layoutOverrides || {}, ($('ppt-footer-input')?.value || '').trim());
   });
   $('ppt-prev').addEventListener('click', () => showReviewSlide(activeReview.index - 1));
   $('ppt-next').addEventListener('click', () => showReviewSlide(activeReview.index + 1));
@@ -1226,8 +1352,64 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     $('ppt-script').scrollIntoView({block: 'nearest'});
   }
 
+  let customTemplatesLoaded = false;
+
+  async function loadCustomTemplates(selectId = null) {
+    const select = $('custom-ppt-select');
+    if (!select) return;
+    try {
+      const data = await api('/presentation/templates', { cache: 'no-store' });
+      const prev = selectId !== null ? selectId : select.value;
+      const opts = [new Option('使用上方内置模板', '')];
+      for (const item of data.templates || []) {
+        opts.push(new Option(`自定义：${item.name}（${item.layout_count} 版式）`, item.id));
+      }
+      select.replaceChildren(...opts);
+      select.value = opts.some(o => o.value === prev) ? prev : '';
+      if ($('delete-custom-ppt')) $('delete-custom-ppt').hidden = !select.value;
+    } catch (_) {}
+  }
+
+  $('upload-custom-ppt')?.addEventListener('click', () => $('custom-ppt-input')?.click());
+  $('custom-ppt-input')?.addEventListener('change', async () => {
+    const file = $('custom-ppt-input').files[0];
+    $('custom-ppt-input').value = '';
+    if (!file) return;
+    const hint = $('custom-ppt-hint');
+    if (hint) hint.textContent = '正在解析模板母版 ' + file.name + '…';
+    const form = new FormData();
+    form.append('file', file);
+    try {
+      const res = await api('/presentation/templates', { method: 'POST', body: form });
+      await loadCustomTemplates(res.template.id);
+      resetPresentation();
+      if (hint) hint.textContent = `已导入「${res.template.name}」，点击「预览并编辑」或「直接导出」即可套用该真实母版！`;
+    } catch (error) {
+      if (hint) hint.textContent = error.message;
+    }
+  });
+  $('custom-ppt-select')?.addEventListener('change', () => {
+    if ($('delete-custom-ppt')) $('delete-custom-ppt').hidden = !$('custom-ppt-select').value;
+    resetPresentation();
+  });
+  $('delete-custom-ppt')?.addEventListener('click', async () => {
+    const id = $('custom-ppt-select')?.value;
+    if (!id) return;
+    try {
+      await api('/presentation/templates/' + encodeURIComponent(id), { method: 'DELETE' });
+      await loadCustomTemplates('');
+      resetPresentation();
+      if ($('custom-ppt-hint')) $('custom-ppt-hint').textContent = '已删除该自定义模板。';
+    } catch (error) {
+      if ($('custom-ppt-hint')) $('custom-ppt-hint').textContent = error.message;
+    }
+  });
+
   $('ppt-mode').addEventListener('change', resetPresentation);
-  $('ppt-templates').addEventListener('change', resetPresentation);
+  $('ppt-templates').addEventListener('change', () => {
+    if ($('custom-ppt-select')) { $('custom-ppt-select').value = ''; if ($('delete-custom-ppt')) $('delete-custom-ppt').hidden = true; }
+    resetPresentation();
+  });
   $('ppt-word').addEventListener('click', () => {
     if (!pptResult) return;
     const type = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -1252,10 +1434,12 @@ const { createMindmapPreview } = await import(mindmapModule.href);
     try {
       const type = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
       const template = $('ppt-templates').querySelector('input:checked').value;
+      const customTemplateId = $('custom-ppt-select')?.value || null;
       const endpoint = presentationPath(project);
-      if (mode !== 'classic') {
+      if (mode !== 'classic' || customTemplateId) {
         const result = await api(endpoint, {method: 'POST', body: JSON.stringify({
-          revision: project.revision, template, mode, allow_charge: mode === 'ai'
+          revision: project.revision, template, mode: mode === 'classic' ? 'smart' : mode, allow_charge: mode === 'ai',
+          ...(customTemplateId ? { custom_template_id: customTemplateId } : {}),
         })});
         if (state.project !== project || state.dirty) return;
         downloadPresentationFile(decodeFile(result.pptx, type), result.name + '.pptx');
@@ -1280,6 +1464,30 @@ const { createMindmapPreview } = await import(mindmapModule.href);
   });
   $('summary-dialog').addEventListener('close', () => $('summary-content').replaceChildren());
   $('choose-file').addEventListener('click', () => $('file-input').click());
+  $('paste-text-open')?.addEventListener('click', () => {
+    if (!canLeave()) return;
+    $('paste-error').hidden = true;
+    $('paste-dialog').showModal();
+    $('paste-body').focus();
+  });
+  $('paste-close')?.addEventListener('click', () => $('paste-dialog').close());
+  $('paste-cancel')?.addEventListener('click', () => $('paste-dialog').close());
+  $('paste-form')?.addEventListener('submit', submitPaste);
+  $('pdf-range-close')?.addEventListener('click', () => { pendingPdfFile = null; $('pdf-range-dialog').close(); });
+  $('pdf-range-cancel')?.addEventListener('click', () => { pendingPdfFile = null; $('pdf-range-dialog').close(); });
+  $('pdf-range-form')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!pendingPdfFile) { $('pdf-range-dialog').close(); return; }
+    const start = Number($('pdf-page-start').value);
+    const end = Number($('pdf-page-end').value);
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start) {
+      $('pdf-range-error').textContent = '请填写有效的起止页码（起始页须大于 0 且不大于结束页）。';
+      $('pdf-range-error').hidden = false;
+      return;
+    }
+    $('pdf-range-error').hidden = true;
+    await upload(pendingPdfFile, { start, end });
+  });
   $('file-input').addEventListener('change', () => upload($('file-input').files[0]));
   ['dragenter', 'dragover'].forEach(name => $('drop-zone').addEventListener(name, event => { event.preventDefault(); if (!state.operation) $('drop-zone').classList.add('dragover'); }));
   ['dragleave', 'drop'].forEach(name => $('drop-zone').addEventListener(name, event => { event.preventDefault(); $('drop-zone').classList.remove('dragover'); }));

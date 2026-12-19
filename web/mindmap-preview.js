@@ -127,7 +127,64 @@ export function createMindmapPreview(dialog, request) {
     $('canvas').replaceChildren(html('p','mindmap-invalid','当前确认版本已变化或暂时无法核实。请关闭预览，重新打开资料。'));
     $('detail').replaceChildren(); $('status').textContent = '已停止预览：请重新核实确认内容。';
     ['play','restart','overview','seek'].forEach(name => {$(name).disabled=true;});
+    ['export-svg','export-png'].forEach(name => { if ($(name)) $(name).disabled = true; });
+    ['export-md','export-mmd'].forEach(name => { if ($(name)) $(name).removeAttribute('href'); });
   }
+  function buildStandaloneSvg() {
+    const sourceSvg = $('canvas')?.querySelector('svg');
+    if (!sourceSvg || !plan) return null;
+    const clone = sourceSvg.cloneNode(true);
+    const vb = (clone.getAttribute('viewBox') || '0 0 1040 540').split(/\s+/).map(Number);
+    const [vx, vy, vw, vh] = vb.length === 4 ? vb : [0, 0, 1040, 540];
+    clone.setAttribute('xmlns', ns);
+    clone.setAttribute('width', String(vw));
+    clone.setAttribute('height', String(vh));
+    // Reveal all branches at full opacity for clean static export
+    clone.querySelectorAll('path[stroke-dashoffset]').forEach(p => p.setAttribute('stroke-dashoffset', '0'));
+    clone.querySelectorAll('g[data-section-id]').forEach(g => { g.style.opacity = '1'; });
+    const bg = svgNode('rect', {x: vx, y: vy, width: vw, height: vh, rx: 16, fill: '#173428'});
+    const styleEl = svgNode('style', {}, 'text{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}');
+    clone.prepend(bg);
+    clone.prepend(styleEl);
+    return { svgText: '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone), width: vw, height: vh };
+  }
+  function triggerBlobDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = filename;
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function safeName(ext) {
+    const stem = String(plan?.title || 'zhiframe-mindmap').replace(/[\\/:*?"<>|\r\n\t]+/g, '_').slice(0, 50) || 'zhiframe-mindmap';
+    return `${stem}-思维导图.${ext}`;
+  }
+  $('export-svg')?.addEventListener('click', () => {
+    if (stale || !plan) return;
+    const built = buildStandaloneSvg();
+    if (!built) return;
+    triggerBlobDownload(new Blob([built.svgText], {type: 'image/svg+xml;charset=utf-8'}), safeName('svg'));
+  });
+  $('export-png')?.addEventListener('click', () => {
+    if (stale || !plan) return;
+    const built = buildStandaloneSvg();
+    if (!built) return;
+    const url = URL.createObjectURL(new Blob([built.svgText], {type: 'image/svg+xml;charset=utf-8'}));
+    const img = new Image();
+    img.onload = () => {
+      const scale = 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = built.width * scale;
+      canvas.height = built.height * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(blob => { if (blob) triggerBlobDownload(blob, safeName('png')); }, 'image/png');
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  });
   $('close').addEventListener('click', () => dialog.close());
   $('play').addEventListener('click', () => playing ? pause() : play());
   $('restart').addEventListener('click', () => {pause();seek(0);play();});
@@ -144,6 +201,10 @@ export function createMindmapPreview(dialog, request) {
       pause();clearInterval(timer);epoch++;
       plan=value;validateCurrent=checkCurrent;time=0;selected=-2;stale=false;
       ['play','restart','overview','seek'].forEach(name => {$(name).disabled=false;});
+      ['export-svg','export-png'].forEach(name => { if ($(name)) $(name).disabled = false; });
+      const baseExport = `/zhiframe/api/projects/${encodeURIComponent(plan.project_id)}/mindmap/export?revision=${plan.revision}`;
+      if ($('export-md')) $('export-md').href = baseExport + '&format=markdown';
+      if ($('export-mmd')) $('export-mmd').href = baseExport + '&format=mermaid';
       $('seek').max=plan.duration;
       dialog.querySelector('#mindmap-heading').textContent=plan.title;
       $('status').textContent=`${plan.sections.length} 条确认重点，全文与依据均可查看。当前按原有顺序展开，未推断新的分组或因果关系。`;

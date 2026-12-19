@@ -77,7 +77,9 @@ def add_script(deck, draft, directions, groups, appendix, locations, *, sources_
             else:
                 # Never repeat the model's whole-section speech across split pages.
                 title += f'（{index-start+1}/{end-start}）'
-                body = next(s.text for s in slide.shapes if s.name == 'Body')
+                body = next((s.text for s in slide.shapes if s.name == 'Body'), None)
+                if body is None:
+                    body = next((s.text for s in slide.shapes if s.has_text_frame and s.text.strip() and s.name != 'Title'), section.body)
                 body = re.sub(r'(?<=[a-zA-Z])\v(?=[a-zA-Z])', ' ', body).replace('\v', '')
                 speech = (f'接下来看{_spoken(section.title)}\n' if index == start else '') + body
             record(index, title, speech, sources, bool(plan.speech and end == start+1),
@@ -86,9 +88,12 @@ def add_script(deck, draft, directions, groups, appendix, locations, *, sources_
     for index in range(appendix, len(deck.slides)):
         slide = deck.slides[index]
         points = list(dict.fromkeys(s.text for s in slide.shapes if s.name == 'Reference'))
-        source = next(s.text.replace('\v', '') for s in slide.shapes if s.name == 'Location')
-        numbers = '、'.join(str(int(point.rsplit(' ', 1)[-1])) for point in points)
-        speech = f'这里是第 {numbers} 条重点的原文依据，可以从 {source} 开始核对。'
+        source = next((s.text.replace('\v', '') for s in slide.shapes if s.name == 'Location'), '')
+        if points and source:
+            numbers = '、'.join(str(int(point.rsplit(' ', 1)[-1])) for point in points)
+            speech = f'这里是第 {numbers} 条重点的原文依据，可以从 {source} 开始核对。'
+        else:
+            speech = '这里是本份资料的原文依据附录，方便随时回溯核对。'
         record(index, '原文依据', speech)
     return pages
 

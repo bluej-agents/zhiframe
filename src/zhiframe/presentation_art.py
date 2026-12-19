@@ -8,7 +8,12 @@ def icon(slide, theme, motif, x, y, size):
     group = slide.shapes.add_group_shape()
     group.name = 'Icon ' + motif
     ink, accent, paper = theme.ink, theme.accent, theme.paper
-    tint = {'松间读本': 'E4D9B8', '信号流': '133364', '探究课堂': 'FFDA72'}[theme.name]
+    tint = {
+        '彩带极简': 'E3EFF9',
+        '曜紫策略': '3D36A6',
+        '课堂手札': 'E2EAF5',
+        '松间读本': 'E4D9B8',
+    }.get(theme.name, theme.card_border)
     unit = size / 100
 
     def part(kind, left, top, width, height, fill, border=None, angle=0):

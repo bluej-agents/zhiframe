@@ -15,7 +15,7 @@ from urllib.parse import quote
 from uuid import UUID, uuid4
 
 import httpx
-from fastapi import FastAPI, File, Request, UploadFile
+from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -24,17 +24,21 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .config import ROOT, Settings, get_settings
 from .citations import source_spans
+from .custom_template import CustomTemplateStore, MAX_TEMPLATE_BYTES, compose_custom_presentation
 from .distillation import DeepSeekDistiller, DistillationWorkflow, validate_evidence
 from .errors import ProductError
+from .llm import provider_label
 from .models import ParsedSource, RevisionRequest, SaveDraftRequest
-from .mindmap_plan import make_mindmap_preview
+from .mindmap_plan import make_mindmap_preview, render_mindmap_markdown, render_mindmap_mermaid
 from .knowledge_groups import DeepSeekGrouper, GroupingWorkflow, GroupStore
 from .local_settings import LocalSettings, LocalSettingsRequest
-from .narration import NarrationStore
+from .narration import NarrationStore, render_srt
 from .silent_video import prepare_silent, produce_silent, require_silent
+from .voiced_video import (DEFAULT_EDGE_VOICE, EDGE_VOICES, edge_tts_available,
+                           prepare_voiced, produce_voiced, require_voiced)
 from .project_video import (delete_project_videos, latest_project_video,
                             prepare_project_video, produce_project_video, require_current)
-from .parsing import MAX_FILE_BYTES, parse_document
+from .parsing import MAX_FILE_BYTES, parse_document, parse_pasted_text
 from .presentation import MIME as PPTX_MIME, THEMES, TemplateName, build_presentation
 from .presentation import build_smart_presentation, confirmed_input
 from .presentation_plan import DeepSeekPlanner, resolve_directions
@@ -82,6 +86,15 @@ class SilentVideoRequest(BaseModel):
     redo: bool=False
 
 
+class VoicedVideoRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    revision: int = Field(ge=0)
+    voice: str = DEFAULT_EDGE_VOICE
+    speed: float = Field(default=1.0, ge=0.5, le=2.0, allow_inf_nan=False)
+    input_digest: str = Field(pattern=r'^[a-f0-9]{64}$')
+    redo: bool = False
+
+
 class SpeechPreviewRequest(BaseModel):
     model_config=ConfigDict(extra='forbid')
     allow_charge: bool=False
@@ -92,12 +105,38 @@ class DeleteProjectsRequest(BaseModel):
     fingerprint: str = Field(pattern=r'^[a-f0-9]{64}$')
 
 
+class PasteProjectRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    title: str = Field(default='粘贴资料', max_length=100)
+    text: str = Field(min_length=1, max_length=120000)
+
+
+LayoutOverride = Literal['auto', 'picture', 'quote', 'parallel', 'compare', 'process', 'cycle', 'wide']
+
+
 class PresentationRequest(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     template: TemplateName
     revision: int = Field(ge=0)
     mode: Literal['smart', 'ai']
     allow_charge: bool = False
+    footer_text: str = Field(default='', max_length=60)
+    layout_overrides: dict[str, LayoutOverride] = Field(default_factory=dict)
+    custom_template_id: str | None = Field(default=None, pattern=r'^[a-f0-9]{16}$')
+
+    @field_validator('footer_text')
+    @classmethod
+    def clean_footer(cls, value):
+        if re.search(r'[\x00-\x1f\x7f\ud800-\udfff\ufffe\uffff]', value):
+            raise ValueError('Invalid footer characters')
+        return value.strip()
+
+    @field_validator('layout_overrides')
+    @classmethod
+    def check_override_keys(cls, mapping):
+        if len(mapping) > 200 or any(not k.isdigit() or int(k) < 1 for k in mapping):
+            raise ValueError('Invalid layout overrides')
+        return mapping
 
 
 class PresentationPreviewRequest(PresentationRequest):
@@ -125,13 +164,16 @@ def create_app(settings: Settings | None = None, provider_factory: Callable | No
                renderer_factory: Callable | None = None, studio_renderer_factory: Callable | None = None,
                grouper_factory: Callable | None = None, settings_path: Path | None = None,
                silent_renderer_factory: Callable | None = None,
-               planner_factory: Callable | None = None) -> FastAPI:
+               planner_factory: Callable | None = None,
+               voiced_renderer_factory: Callable | None = None,
+               voiced_synthesizer_factory: Callable | None = None) -> FastAPI:
     current_settings = (lambda: settings) if settings is not None else lambda: get_settings(settings_path)
     store = Store(current_settings().data_dir)
     animations = AnimationStore(store)
     studio_jobs = StudioJobs(store)
     knowledge_groups = GroupStore(store)
     narration = NarrationStore(store)
+    custom_templates = CustomTemplateStore(store.data_dir)
     local_settings = LocalSettings(settings_path or (ROOT/'.env' if settings is None else store.data_dir/'local-settings.env'),writable=settings is None)
     tasks: set[asyncio.Task] = set()
     semaphore = asyncio.Semaphore(1)
@@ -168,8 +210,9 @@ def create_app(settings: Settings | None = None, provider_factory: Callable | No
             if origin and origin != str(request.base_url).rstrip("/"):
                 return JSONResponse({"error": {"code": "invalid_origin", "message": "请从知象页面内操作。"}}, status_code=403)
             length = request.headers.get("content-length")
-            if length and (not length.isdigit() or int(length) > MAX_FILE_BYTES + 1024 * 1024):
-                return JSONResponse({"error": {"code": "file_too_large", "message": "文件太大，当前版本最多支持8MB。"}}, status_code=413)
+            max_body = (MAX_TEMPLATE_BYTES if request.url.path.endswith("/presentation/templates") else MAX_FILE_BYTES) + 1024 * 1024
+            if length and (not length.isdigit() or int(length) > max_body):
+                return JSONResponse({"error": {"code": "file_too_large", "message": "上传文件超过大小限制。"}}, status_code=413)
         response = await call_next(request)
         if request.url.path.startswith(f"{PREFIX}/api/"):
             response.headers["Cache-Control"] = "no-store"
@@ -310,11 +353,12 @@ def create_app(settings: Settings | None = None, provider_factory: Callable | No
     @app.get(f"{PREFIX}/api/config")
     async def configuration():
         config = current_settings()
-        return {"provider": "DeepSeek", "model": config.model, "model_ready": config.model_ready,
+        return {"provider": provider_label(config.provider), "provider_id": config.provider,
+                "model": config.model, "model_ready": config.model_ready,
                 "animation": {"template": "flow-map-v1", "speech_ready": config.speech_ready,
                               "voice": "温润男声", "speech_notice": "API 配音可能产生费用，海螺网页声贝不通用。"},
                 "limits": {"max_file_bytes": MAX_FILE_BYTES, "max_pdf_pages": 100,
-                           "max_characters": 80000, "formats": ["pdf", "docx", "txt"]}}
+                           "max_characters": 80000, "formats": ["pdf", "docx", "txt", "md", "markdown"]}}
 
     def require_local(request):
         if not request.client or request.client.host not in {'127.0.0.1','::1','testclient'}:
@@ -362,15 +406,34 @@ def create_app(settings: Settings | None = None, provider_factory: Callable | No
         return store.deletion_scope()
 
     @app.post(f"{PREFIX}/api/projects", status_code=201)
-    async def upload(file: UploadFile = File(...)):
+    async def upload(
+        file: UploadFile = File(...),
+        page_start: int | None = Form(default=None),
+        page_end: int | None = Form(default=None),
+    ):
         try:
             content = await file.read(MAX_FILE_BYTES + 1)
         finally:
             await file.close()
         if len(content) > MAX_FILE_BYTES:
             raise ProductError("文件太大，当前版本最多支持8MB。", code="file_too_large", status=413)
-        source = await asyncio.to_thread(parse_document, file.filename or "未命名", content)
-        return store.create(source, hashlib.sha256(content).hexdigest())
+        source = await asyncio.to_thread(
+            parse_document,
+            file.filename or "未命名",
+            content,
+            page_start=page_start,
+            page_end=page_end,
+        )
+        hash_input = content if (page_start is None and page_end is None) else (
+            content + f"|pages:{page_start}:{page_end}".encode()
+        )
+        return store.create(source, hashlib.sha256(hash_input).hexdigest())
+
+    @app.post(f"{PREFIX}/api/projects/paste", status_code=201)
+    async def paste_project(body: PasteProjectRequest):
+        source = await asyncio.to_thread(parse_pasted_text, body.title, body.text)
+        digest_value = hashlib.sha256(f"{source.filename}\n{body.text}".encode("utf-8")).hexdigest()
+        return store.create(source, digest_value)
 
     @app.get(f"{PREFIX}/api/projects/{{project_id}}")
     async def project(project_id: str):
@@ -498,6 +561,38 @@ def create_app(settings: Settings | None = None, provider_factory: Callable | No
             raise ProductError('确认版本已变化，请重新打开资料后预览。', code='revision_conflict', status=409)
         return make_mindmap_preview(snapshot, project['source'])
 
+    @app.get(f"{PREFIX}/api/projects/{{project_id}}/mindmap/export")
+    async def export_mindmap(
+        project_id: str,
+        revision: int,
+        format: Literal['markdown', 'mermaid'] = 'markdown',
+        grouped: bool = False,
+    ):
+        snapshot = store.confirmed_snapshot(project_id)
+        if snapshot['revision'] != revision:
+            raise ProductError('确认版本已变化，请重新打开资料后导出。', code='revision_conflict', status=409)
+        project = store.get(project_id)
+        if project['status'] != 'confirmed' or project['revision'] != revision:
+            raise ProductError('确认版本已变化，请重新打开资料后导出。', code='revision_conflict', status=409)
+        plan = make_mindmap_preview(snapshot, project['source'])
+        groups = None
+        if grouped:
+            existing = knowledge_groups.get(project_id, revision)
+            if existing and existing.get('status') == 'completed' and existing.get('plan'):
+                groups = existing['plan'].get('groups')
+        stem = re.sub(r'[\\/:*?"<>|\r\n\t]+', '_', plan['title']).strip()[:60] or 'zhiframe-mindmap'
+        if format == 'mermaid':
+            body = render_mindmap_mermaid(plan, groups)
+            ext, mime = '.mmd', 'text/plain; charset=utf-8'
+        else:
+            body = render_mindmap_markdown(plan, groups)
+            ext, mime = '.md', 'text/markdown; charset=utf-8'
+        encoded_name = quote(f'{stem}-思维导图{ext}')
+        return Response(body.encode('utf-8'), media_type=mime, headers={
+            'Content-Disposition': f"attachment; filename=zhiframe-mindmap{ext}; filename*=UTF-8''{encoded_name}",
+            'X-Content-Type-Options': 'nosniff',
+        })
+
     async def do_grouping(project_id, run_id, revision, config):
         try:
             async with semaphore:
@@ -597,16 +692,52 @@ def create_app(settings: Settings | None = None, provider_factory: Callable | No
             snapshot = current_confirmation(project_id, body.revision)
             draft, locations = confirmed_input(snapshot, store.get(project_id)['source'])
             directions, warning, reused = await presentation_directions(project_id, body, draft)
+            custom_tpl = custom_templates.get(body.custom_template_id) if body.custom_template_id else None
+            overrides = {int(k): v for k, v in body.layout_overrides.items()}
             try:
-                pptx, pages, docx = await asyncio.to_thread(
-                    build_smart_presentation, draft, locations, body.template, directions)
+                if custom_tpl is not None:
+                    from .presentation import save_deck
+                    from .presentation_script import script_document
+                    def _build_custom():
+                        deck, p = compose_custom_presentation(
+                            custom_tpl[1], custom_tpl[0].get('palette', {}), draft, locations, directions,
+                            footer_text=body.footer_text,
+                        )
+                        return save_deck(deck), p, script_document(draft.title, p)
+                    pptx, pages, docx = await asyncio.to_thread(_build_custom)
+                    out_name = (re.sub(r'[\\/:*?"<>|\r\n\t]+', '_', draft.title).strip()[:60] or '知象') + '-' + custom_tpl[0]['name']
+                else:
+                    pptx, pages, docx = await asyncio.to_thread(
+                        build_smart_presentation, draft, locations, body.template, directions,
+                        layout_overrides=overrides, footer_text=body.footer_text)
+                    out_name = presentation_name(snapshot, body.template)
             except (ValueError, TypeError, KeyError, UnicodeError):
                 raise ProductError('无法排版当前确认稿，请检查文字和原文依据后重试。',
                                    code='presentation_invalid', status=422) from None
             current_confirmation(project_id, body.revision)
-            return {'name': presentation_name(snapshot, body.template), 'pages': pages,
+            return {'name': out_name, 'pages': pages,
                     'pptx': b64encode(pptx).decode('ascii'), 'docx': b64encode(docx).decode('ascii'),
                     'warning': warning, 'reused': reused}
+    @app.get(f"{PREFIX}/api/presentation/templates")
+    async def list_custom_templates():
+        return {"templates": custom_templates.list()}
+
+    @app.post(f"{PREFIX}/api/presentation/templates", status_code=201)
+    async def upload_custom_template(file: UploadFile = File(...)):
+        try:
+            content = await file.read(MAX_TEMPLATE_BYTES + 1)
+        finally:
+            await file.close()
+        if len(content) > MAX_TEMPLATE_BYTES:
+            raise ProductError("PPTX 模板超过 32 MiB，请精简后再上传。", code="template_too_large", status=413)
+        record = await asyncio.to_thread(custom_templates.add, file.filename or "自定义模板.pptx", content)
+        return {"template": record}
+
+    @app.delete(f"{PREFIX}/api/presentation/templates/{{template_id}}", status_code=204)
+    async def delete_custom_template(template_id: str):
+        custom_templates.delete(template_id)
+        return Response(status_code=204)
+
     @app.post(f"{PREFIX}/api/projects/{{project_id}}/presentation/preview")
     async def preview_presentation(project_id: str, body: PresentationPreviewRequest):
         async with presentation_lock:
@@ -618,14 +749,19 @@ def create_app(settings: Settings | None = None, provider_factory: Callable | No
             source = snapshot['source'] if is_draft else store.get(project_id)['source']
             draft, locations = confirmed_input(snapshot, source, allow_missing=is_draft)
             directions, warning, reused = await presentation_directions(project_id, body, draft)
-            name = presentation_name(snapshot, body.template)
+            custom_tpl = custom_templates.get(body.custom_template_id) if body.custom_template_id else None
+            tpl_display = custom_tpl[0]['name'] if custom_tpl else THEMES[body.template].name
+            name = (re.sub(r'[\\/:*?"<>|\r\n\t]+', '_', draft.title).strip()[:60] or '知象') + '-' + tpl_display
             if is_draft:
                 name += '-PPT初稿'
                 warning = '这是未确认的 PPT 初稿。缺少原文依据的页面已标记「待核对」，可回草稿补齐。'
+            overrides = {int(k): v for k, v in body.layout_overrides.items()}
             try:
                 preview, pages = await asyncio.to_thread(
                     prepare_preview, project_id, body.revision, name,
-                    draft, locations, body.template, directions, body.mode == 'classic', is_draft=is_draft)
+                    draft, locations, body.template, directions, body.mode == 'classic',
+                    is_draft=is_draft, layout_overrides=overrides, footer_text=body.footer_text,
+                    custom_template=custom_tpl)
             except (ValueError, TypeError, KeyError):
                 raise ProductError('无法预览这份资料，请检查文字和原文依据后重试。',
                                    code='presentation_invalid', status=422) from None
@@ -634,7 +770,7 @@ def create_app(settings: Settings | None = None, provider_factory: Callable | No
             presentation_previews[preview_id] = preview
             if len(presentation_previews) > 8:
                 presentation_previews.popitem(last=False)
-            return {'preview_id': preview_id, 'template': THEMES[body.template].name, 'pages': pages,
+            return {'preview_id': preview_id, 'template': tpl_display, 'pages': pages,
                     'warning': warning, 'reused': reused, 'is_draft': is_draft}
 
     @app.post(f"{PREFIX}/api/projects/{{project_id}}/presentation/export")
@@ -682,6 +818,81 @@ def create_app(settings: Settings | None = None, provider_factory: Callable | No
     @app.put(f"{PREFIX}/api/projects/{{project_id}}/narration")
     async def save_narration(project_id: str,body: NarrationRequest):
         return narration.save(project_id,body.revision,body.text)
+
+    @app.get(f"{PREFIX}/api/projects/{{project_id}}/narration.srt")
+    async def download_narration_srt(project_id: str, revision: int):
+        snapshot = current_confirmation(project_id, revision)
+        prepared = prepare_silent(snapshot, store.get(project_id)['source'])
+        srt_text = render_srt(prepared['plan']['captions'])
+        stem = re.sub(r'[\\/:*?"<>|\r\n\t]+', '_', prepared['plan']['title']).strip()[:60] or 'zhiframe'
+        encoded_name = quote(f'{stem}-字幕.srt')
+        return Response(srt_text.encode('utf-8'), media_type='text/plain; charset=utf-8', headers={
+            'Content-Disposition': f"attachment; filename=zhiframe.srt; filename*=UTF-8''{encoded_name}",
+            'X-Content-Type-Options': 'nosniff',
+        })
+
+    @app.get(f"{PREFIX}/api/projects/{{project_id}}/voiced-video-config")
+    async def voiced_config(project_id: str, revision: int, voice: str = DEFAULT_EDGE_VOICE, speed: float = 1.0):
+        snapshot = current_confirmation(project_id, revision)
+        prepared = prepare_voiced(snapshot, store.get(project_id)['source'], voice=voice, speed=speed)
+        available = edge_tts_available() or voiced_synthesizer_factory is not None
+        return {
+            'available': available,
+            'voices': list(EDGE_VOICES.values()),
+            'voice': prepared['voice'],
+            'speed': prepared['speed'],
+            'input_digest': digest(prepared),
+            'job': latest_project_video(studio_jobs, prepared),
+            'notice': (
+                '使用免费免 Key 的 Edge-TTS 自动合成中文配音与同步字幕，再与思维导图动画合成为有声 MP4。'
+                if available
+                else '尚未安装免费语音依赖 edge-tts。请运行 .venv/bin/python -m pip install edge-tts 后即可使用。'
+            ),
+        }
+
+    async def make_voiced(job, prepared, config):
+        async with render_semaphore:
+            await produce_voiced(
+                job, prepared, studio_jobs, config,
+                renderer_factory=voiced_renderer_factory,
+                synthesizer_factory=voiced_synthesizer_factory,
+            )
+
+    @app.post(f"{PREFIX}/api/projects/{{project_id}}/voiced-video-jobs", status_code=202)
+    async def start_voiced(project_id: str, body: VoicedVideoRequest):
+        snapshot = current_confirmation(project_id, body.revision)
+        prepared = prepare_voiced(snapshot, store.get(project_id)['source'], voice=body.voice, speed=body.speed)
+        if body.input_digest != digest(prepared):
+            raise ProductError('内容或音色配置已变化，请重新打开制作窗口。', code='voiced_video_changed', status=409)
+        if not edge_tts_available() and voiced_synthesizer_factory is None:
+            raise ProductError('尚未安装免费语音依赖 edge-tts。请先运行 pip install edge-tts。', code='edge_tts_missing', status=503)
+        job, claimed = studio_jobs.claim(prepared, redo=body.redo)
+        if claimed:
+            task = asyncio.create_task(make_voiced(job, prepared, current_settings()))
+            tasks.add(task)
+            task.add_done_callback(tasks.discard)
+        return {'job': job, 'reused': not claimed}
+
+    @app.get(f"{PREFIX}/api/projects/{{project_id}}/voiced-video-jobs/{{job_id}}")
+    async def voiced_status(project_id: str, job_id: str):
+        return {'job': require_voiced(store, studio_jobs, project_id, job_id)}
+
+    @app.get(f"{PREFIX}/api/projects/{{project_id}}/voiced-video-jobs/{{job_id}}/video")
+    async def voiced_file(project_id: str, job_id: str, download: bool = False):
+        require_voiced(store, studio_jobs, project_id, job_id)
+        path = studio_jobs.artifact(job_id)
+        return FileResponse(path, media_type='video/mp4', filename='zhiframe-voiced.mp4' if download else None)
+
+    @app.get(f"{PREFIX}/api/projects/{{project_id}}/voiced-video-jobs/{{job_id}}/subtitles.srt")
+    async def voiced_srt(project_id: str, job_id: str):
+        require_voiced(store, studio_jobs, project_id, job_id)
+        srt_path = studio_jobs.directory(job_id) / 'subtitles.srt'
+        if not srt_path.is_file():
+            raise ProductError('同步字幕文件尚未生成。', code='srt_missing', status=404)
+        return Response(srt_path.read_bytes(), media_type='text/plain; charset=utf-8', headers={
+            'Content-Disposition': "attachment; filename=zhiframe-voiced.srt",
+            'X-Content-Type-Options': 'nosniff',
+        })
 
     @app.get(f"{PREFIX}/api/projects/{{project_id}}/silent-video-config")
     async def silent_config(project_id: str,revision: int):

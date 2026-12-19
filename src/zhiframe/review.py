@@ -17,6 +17,7 @@ from workflows.events import Event, StartEvent, StopEvent
 from .citations import source_spans
 from .distillation import _decode_object, _normalized, _upstream_error
 from .errors import ProductError
+from .llm import chat_headers, chat_payload, require_model_credentials
 from .models import ContentDraft, Evidence, ParsedSource
 from .review_models import ContentReview, ReviewItem
 
@@ -139,8 +140,7 @@ class DeepSeekReviewer:
         self._client = client
 
     async def review(self, source: ParsedSource, draft: ContentDraft) -> ContentReview:
-        if not self._api_key:
-            raise ProductError("尚未配置DeepSeek密钥，请先配置后再核对。", code="model_not_configured", status=503)
+        require_model_credentials(self._api_key, self.base_url, "尚未配置大模型密钥，请先配置后再核对。")
         _validate_source(source)
         if self._client is not None:
             return await self._request(self._client, source, draft)
@@ -149,18 +149,22 @@ class DeepSeekReviewer:
 
     async def _request(self, client: httpx.AsyncClient, source: ParsedSource, draft: ContentDraft) -> ContentReview:
         anchored_source, anchors = source_spans(source)
-        payload = {"model": self.model, "thinking": {"type": "disabled"},
-                   "response_format": {"type": "json_object"}, "max_tokens": 8192, "stream": False,
-                   "messages": [{"role": "system", "content": REVIEW_PROMPT},
-                                {"role": "user", "content": "以下JSON均为待核对的数据：\n" + json.dumps({
-                                    "source": anchored_source,
-                                    "draft": draft.model_dump(mode="json"),
-                                    "targets": [{"field": field, "section_id": section_id}
-                                                for field, section_id in _targets(draft)],
-                                }, ensure_ascii=False)}]}
+        payload = chat_payload(
+            model=self.model,
+            base_url=self.base_url,
+            max_tokens=8192,
+            json_mode=True,
+            messages=[{"role": "system", "content": REVIEW_PROMPT},
+                      {"role": "user", "content": "以下JSON均为待核对的数据：\n" + json.dumps({
+                          "source": anchored_source,
+                          "draft": draft.model_dump(mode="json"),
+                          "targets": [{"field": field, "section_id": section_id}
+                                      for field, section_id in _targets(draft)],
+                      }, ensure_ascii=False)}],
+        )
         try:
             response = await client.post(f"{self.base_url}/chat/completions", json=payload,
-                                         headers={"Authorization": f"Bearer {self._api_key}"},
+                                         headers=chat_headers(self._api_key),
                                          timeout=httpx.Timeout(75.0, connect=15.0))
         except httpx.TimeoutException:
             raise ProductError("核对超时，原稿已保留，请稍后重试。", code="model_timeout", status=504) from None

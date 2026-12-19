@@ -34,7 +34,7 @@
     </nav>
   </header>
   <main class="shell" id="main">
-    <input hidden id="file-input" type="file" accept=".pdf,.docx,.txt" aria-label="选择 PDF、Word DOCX 或 TXT 资料">
+    <input hidden id="file-input" type="file" accept=".pdf,.docx,.txt,.md,.markdown" aria-label="选择 PDF、Word DOCX、TXT 或 Markdown 资料">
     <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
     <section id="empty-state" aria-labelledby="page-title">
       <div class="hero" id="drop-zone">
@@ -43,10 +43,11 @@
           <p>提炼重点，逐条核对原文，再把内容做成<br class="hero-break">思维导图、讲解文案和动画。</p>
           <div class="hero-actions">
             <button class="button primary" id="choose-file" type="button"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>上传我的资料</span></button>
+            <button class="button secondary" id="paste-text-open" type="button"><svg class="ico" aria-hidden="true"><use href="#i-script"/></svg>粘贴文本</button>
             <button class="button secondary" id="try-demo" type="button"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg>体验完整示例</button>
           </div>
-          <div id="upload-prompt">可拖入 PDF、Word (.docx) 或 TXT，单份 ≤ 8 MB</div>
-          <div id="model-setup" hidden>示例无需 Key，提炼自己的资料需 <a href="/zhiframe/settings">配置 DeepSeek Key</a></div>
+          <div id="upload-prompt">可拖入 PDF、Word (.docx)、Markdown (.md) 或 TXT，单份 ≤ 8 MB</div>
+          <div id="model-setup" hidden>示例无需 Key，提炼自己的资料需 <a href="/zhiframe/settings">配置大模型</a></div>
         </div>
         <svg class="hero-scene" viewBox="0 0 600 370" fill="none" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
           <defs>
@@ -101,7 +102,7 @@
         <div><svg class="ico" aria-hidden="true"><use href="#i-film"/></svg><div><h2>讲解动画</h2><p>导出无声 MP4</p></div></div>
       </div>
       <div id="home-library"></div>
-      <details class="limits"><summary>资料要求与隐私说明</summary><p>支持可选中文字的 PDF（最多 100 页）、Word .docx 和 TXT。每份最多 8 万字，不支持扫描件。读取后的资料保存在本机。提炼、核对或生成分组时，会向 DeepSeek 发送相关内容，费用由你的 API 账户承担。</p><a class="sample-download" href="/zhiframe/api/demo-source" download>下载英文练习资料（TXT） ↙</a></details>
+      <details class="limits"><summary>资料要求与隐私说明</summary><p>支持可选中文字的 PDF（单次最多 100 页，超长可指定页码范围）、Word .docx、Markdown (.md) 和 TXT，也可直接粘贴文本。每份最多 8 万字，不支持扫描件。读取后的资料保存在本机。提炼、核对或生成分组时，会向你配置的大模型发送相关内容（本机 Ollama 除外）。</p><a class="sample-download" href="/zhiframe/api/demo-source" download>下载英文练习资料（TXT） ↙</a></details>
     </section>
     <ol class="progress" aria-label="当前流程" hidden>
       <li id="progress-upload"><span>01</span>上传资料</li><li id="progress-distill"><span>02</span>提炼重点</li><li id="progress-confirm"><span>03</span>核对确认</li><li id="progress-map"><span>04</span>可视化</li><li id="progress-export"><span>05</span>导出成果</li>
@@ -111,9 +112,8 @@
       <header class="result-head"><div><p class="eyebrow" id="result-info"></p><h1 id="result-title"></h1></div><button class="button secondary" type="button" id="edit-content">返回编辑</button></header>
       <div class="outputs">
         <article><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><h2>知识摘要</h2><p id="result-summary"></p><div><button id="read-summary" class="button secondary">查看内容</button><button id="open-preview" class="text-button">知识卡片</button></div></article>
-        <article><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg><h2>思维导图</h2><p>按顺序或主题查看重点。</p><div><button id="open-mindmap" class="button primary">查看导图</button><button id="open-groups" class="text-button">按主题查看</button></div></article>
-        <article><svg class="ico" aria-hidden="true"><use href="#i-script"/></svg><h2>讲解文案</h2><p>编辑讲解文案，下载 TXT。</p><div><button id="open-creation" class="button secondary">编辑文案</button></div></article>
-        <article><svg class="ico" aria-hidden="true"><use href="#i-film"/></svg><h2>讲解动画</h2><p>导出带字幕的无声 MP4。已准备配音时，可在导图中制作有声版。</p><div><button id="make-video" class="button secondary">制作动画</button></div></article>
+        <article><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg><h2>思维导图</h2><p>按顺序或主题查看重点，支持导出 Markdown、Mermaid、SVG 与高清 PNG。</p><div><button id="open-mindmap" class="button primary">查看导图</button><button id="open-groups" class="text-button">按主题查看</button></div></article>
+        <article><svg class="ico" aria-hidden="true"><use href="#i-film"/></svg><h2>讲解动画与文案</h2><p>一键生成免费 AI 配音有声 MP4 或无声字幕动画，也可编辑文案、开启提词器与下载 SRT。</p><div><button id="make-video" class="button primary">制作动画</button><button id="open-creation" class="text-button">文案与提词器</button></div></article>
       </div>
       <div class="presentation-export">
         <div><h2>演示文稿</h2><p>选择模板和排版方式，导出可编辑的 PowerPoint，保留确认内容与原文依据。</p></div>
@@ -126,18 +126,31 @@
         </label>
         <fieldset id="ppt-templates" aria-label="演示文稿模板">
           <label>
-            <span class="ppt-cover pine" aria-hidden="true"><img loading="lazy" src="/zhiframe/static/ppt/pine-cover.jpg" alt="">松间读本</span>
-            <span><input type="radio" name="ppt-template" value="pine" checked>松间读本</span>
+            <span class="ppt-cover tech" aria-hidden="true"><img loading="lazy" src="/zhiframe/static/ppt/tech-cover.jpg?v=6" alt="">彩带极简</span>
+            <span><input type="radio" name="ppt-template" value="tech" checked>彩带极简 · 商务演说</span>
           </label>
           <label>
-            <span class="ppt-cover tech" aria-hidden="true"><img loading="lazy" src="/zhiframe/static/ppt/tech-cover.jpg" alt="">信号流</span>
-            <span><input type="radio" name="ppt-template" value="tech">科技 · 信号流</span>
+            <span class="ppt-cover swiss" aria-hidden="true"><img loading="lazy" src="/zhiframe/static/ppt/swiss-cover.jpg?v=6" alt="">曜紫策略</span>
+            <span><input type="radio" name="ppt-template" value="swiss">曜紫策略 · 商业提案</span>
           </label>
           <label>
-            <span class="ppt-cover edu" aria-hidden="true"><img loading="lazy" src="/zhiframe/static/ppt/edu-cover.jpg" alt="">探究课堂</span>
-            <span><input type="radio" name="ppt-template" value="edu">教育 · 探究课堂</span>
+            <span class="ppt-cover edu" aria-hidden="true"><img loading="lazy" src="/zhiframe/static/ppt/edu-cover.jpg?v=6" alt="">课堂手札</span>
+            <span><input type="radio" name="ppt-template" value="edu">课堂手札 · 教育笔记</span>
+          </label>
+          <label>
+            <span class="ppt-cover pine" aria-hidden="true"><img loading="lazy" src="/zhiframe/static/ppt/pine-cover.jpg?v=6" alt="">松间读本</span>
+            <span><input type="radio" name="ppt-template" value="pine">松间读本 · 东方读本</span>
           </label>
         </fieldset>
+        <div class="custom-ppt-bar" style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;background:rgba(255,255,255,.72);border:1px dashed #b2c5b6;border-radius:12px;">
+          <input hidden id="custom-ppt-input" type="file" accept=".pptx" aria-label="上传自定义 PPTX 模板">
+          <button id="upload-custom-ppt" class="button secondary" type="button" style="padding:6px 12px;font-size:13px;">导入我的 .pptx 模板</button>
+          <select id="custom-ppt-select" aria-label="选择已导入的自定义模板" style="min-width:200px;padding:7px 10px;border:1px solid #bacdbd;border-radius:8px;background:#fff;font:inherit;font-size:13px;">
+            <option value="">使用上方内置模板</option>
+          </select>
+          <button id="delete-custom-ppt" class="text-button" type="button" hidden style="color:#963d31;font-size:13px;">删除此模板</button>
+          <span id="custom-ppt-hint" style="font-size:12px;color:#4f695b;">支持直接导入从 SlidesCarnival、Canva 或公司模板库下载的 .pptx，保留真实母版与配色。</span>
+        </div>
         <p id="ppt-help">按内容匹配版式与插画，逐页口播初稿写入备注，也可下载 Word 和 TXT。全程在本机完成。</p>
         <div class="ppt-export-actions">
           <button type="button" id="review-pptx" class="button primary">预览并编辑</button>
@@ -197,9 +210,10 @@
             <div id="draft-ppt-tools" class="draft-ppt-tools" hidden>
               <label for="draft-ppt-template">PPT 初稿模板</label>
               <select id="draft-ppt-template">
-                <option value="pine">松间读本</option>
-                <option value="tech">信号流</option>
-                <option value="edu">探究课堂</option>
+                <option value="tech">彩带极简 · 商务演说</option>
+                <option value="swiss">曜紫策略 · 商业提案</option>
+                <option value="edu">课堂手札 · 教育笔记</option>
+                <option value="pine">松间读本 · 东方读本</option>
               </select>
               <button id="review-draft-pptx" class="button secondary" type="button">预览 PPT 初稿</button>
             </div>
@@ -245,6 +259,24 @@
     <p id="ppt-review-warning" class="ppt-review-note" role="status" hidden></p>
     <div class="ppt-review-workspace">
       <section class="ppt-review-slide" aria-label="幻灯片">
+        <div class="ppt-style-bar" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px;">本页版式
+            <select id="ppt-page-layout" disabled>
+              <option value="auto">自动匹配</option>
+              <option value="picture">图文插画</option>
+              <option value="quote">引用卡片</option>
+              <option value="parallel">并列卡片</option>
+              <option value="compare">左右对比</option>
+              <option value="process">流程步骤</option>
+              <option value="cycle">循环闭环</option>
+              <option value="wide">宽版正文</option>
+            </select>
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px;flex:1;min-width:180px;">自定义页脚
+            <input id="ppt-footer-input" type="text" maxlength="60" placeholder="可选：机构名 / 课程名（附带页码）" style="flex:1;min-width:120px;">
+          </label>
+          <button id="ppt-apply-style" class="button secondary" type="button" style="padding:4px 10px;font-size:13px;">应用页脚</button>
+        </div>
         <div id="ppt-slide" class="ppt-slide"></div>
         <div class="ppt-review-navigation">
           <button class="button secondary" type="button" id="ppt-prev" aria-label="上一页">←</button>
@@ -267,6 +299,28 @@
       <button id="ppt-confirm-download" class="button primary" type="button">确认并下载 PPT + Word</button>
     </footer>
     <p id="ppt-review-error" class="inline-error" role="alert" hidden></p>
+  </dialog>
+  <dialog class="animation-preview" id="paste-dialog" aria-labelledby="paste-dialog-title">
+    <header class="preview-header"><h2 id="paste-dialog-title">粘贴文本资料</h2><button id="paste-close" class="button secondary" type="button">关闭</button></header>
+    <p class="muted">支持直接粘贴纯文本或 Markdown（带 # 标题会自动保留章节定位），最多 8 万字。</p>
+    <form id="paste-form" style="display:grid;gap:12px;margin-top:8px;">
+      <label>资料标题（可选）<input id="paste-title" type="text" maxlength="100" placeholder="例如：会议纪要 / 技术笔记" style="width:100%;margin-top:4px;"></label>
+      <label>正文内容<textarea id="paste-body" rows="12" maxlength="120000" required placeholder="把文章、笔记或 Markdown 内容粘贴到这里…" style="width:100%;margin-top:4px;"></textarea></label>
+      <p id="paste-error" class="inline-error" role="alert" hidden></p>
+      <div style="display:flex;justify-content:flex-end;gap:10px;"><button id="paste-cancel" class="button secondary" type="button">取消</button><button id="paste-submit" class="button primary" type="submit">读取并开始整理</button></div>
+    </form>
+  </dialog>
+  <dialog class="animation-preview" id="pdf-range-dialog" aria-labelledby="pdf-range-title">
+    <header class="preview-header"><h2 id="pdf-range-title">选择 PDF 页码范围</h2><button id="pdf-range-close" class="button secondary" type="button">关闭</button></header>
+    <p id="pdf-range-desc" class="muted">这份 PDF 超过单次读取上限，可以指定要读取的起止页码（单次最多 100 页，且不超过 8 万字）。</p>
+    <form id="pdf-range-form" style="display:grid;gap:12px;margin-top:8px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <label>起始页（从 1 开始）<input id="pdf-page-start" type="number" min="1" value="1" required style="width:100%;margin-top:4px;"></label>
+        <label>结束页<input id="pdf-page-end" type="number" min="1" value="50" required style="width:100%;margin-top:4px;"></label>
+      </div>
+      <p id="pdf-range-error" class="inline-error" role="alert" hidden></p>
+      <div style="display:flex;justify-content:flex-end;gap:10px;"><button id="pdf-range-cancel" class="button secondary" type="button">取消</button><button id="pdf-range-submit" class="button primary" type="submit">按此页码范围读取</button></div>
+    </form>
   </dialog>
   <dialog class="animation-preview" id="summary-dialog" aria-label="知识摘要">
     <header class="preview-header"><h2>知识摘要</h2><form method="dialog"><button class="button secondary" autofocus>关闭</button></form></header>
@@ -300,6 +354,13 @@
       <aside data-map="detail" class="mindmap-detail" tabindex="0" aria-label="当前重点的完整内容"></aside>
     </div>
     <div class="mindmap-controls"><button data-map="play" class="button primary" type="button">播放</button><button data-map="restart" class="button secondary" type="button">从头播放</button><button data-map="overview" class="button secondary" type="button">查看全图</button><label class="visually-hidden" for="mindmap-seek">思维导图播放位置</label><input data-map="seek" id="mindmap-seek" type="range" min="0" max="1" value="0" step="0.05"><span data-map="clock" class="mindmap-clock"></span></div>
+    <div class="mindmap-exports" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;">
+      <span class="muted small">导出思维导图：</span>
+      <a data-map="export-md" class="button secondary" download>Markdown 大纲 (.md)</a>
+      <a data-map="export-mmd" class="button secondary" download>Mermaid (.mmd)</a>
+      <button data-map="export-svg" class="button secondary" type="button">导出 SVG</button>
+      <button data-map="export-png" class="button secondary" type="button">导出高清 PNG</button>
+    </div>
     <footer class="mindmap-scope">已确认的正文与依据完整保留在内容区。上方为无声结构预览；配音动画可在下方制作和查看。</footer>
     <section class="project-video" aria-labelledby="project-video-heading">
       <div class="project-video-heading"><div><p class="eyebrow">让这份资料，也能听懂</p><h3 id="project-video-heading">配音动画</h3></div><span class="status-tag">温润男声</span></div>
@@ -322,9 +383,49 @@
   </dialog>
   <dialog id="creation-dialog" class="creation-dialog" aria-labelledby="creation-title"><header class="creation-header"><div><p class="eyebrow">05 · 导出成果</p><h2 id="creation-title">制作与导出</h2></div><button data-create="close" class="button secondary" type="button" autofocus>关闭</button></header>
   <p data-create="status" role="status" aria-live="polite"></p><p data-create="error" class="inline-error" role="alert" hidden></p>
-  <fieldset class="creation-modes"><legend>选择要导出的内容</legend><label><input type="radio" name="creation-mode" value="silent"><span><strong>无配音动画</strong><small>保留字幕，直接导出画面</small></span></label><label><input type="radio" name="creation-mode" value="self" checked><span><strong>讲解文案</strong><small>编辑并下载 TXT</small></span></label><label><input type="radio" name="creation-mode" value="ai"><span><strong>AI 配音试听</strong><small>配置自己的 Key 并试听</small></span></label></fieldset>
-  <section data-create="script-panel"><div class="creation-section-heading"><h3>讲解文案</h3><span data-create="save-state"></span></div><p>按确认内容整理，保留全部重点，不额外调用模型。你可以修改措辞、保存到本机或下载后照着录。</p><label class="visually-hidden" for="narration-text">可编辑的讲解文案</label><textarea id="narration-text" data-create="text" rows="12" maxlength="60000"></textarea><div class="creation-script-actions"><button data-create="save" class="button secondary" type="button" disabled>保存文案</button><button data-create="download-text" class="button primary" type="button" disabled>下载讲解文案 TXT ↓</button><span data-create="characters"></span></div><p class="creation-help">文案修改只保存在这里，不改确认稿、字幕或动画时长。需要内容一致时，请返回编辑正文并重新确认。</p></section>
-  <section data-create="ai-panel" class="creation-ai" hidden><h3>使用你自己的 AI 配音</h3><p>先在设置页保存 MiniMax Key、音色和语速，明确确认费用后可生成一段短句试听。</p><a href="/zhiframe/settings" class="button primary">打开模型与配音设置 →</a><p>目前只提供短句试听。已有配音的资料可从「查看导图」制作有声动画。</p></section>
+  <fieldset class="creation-modes"><legend>选择要导出的内容</legend><label><input type="radio" name="creation-mode" value="silent"><span><strong>无配音动画</strong><small>保留字幕，直接导出画面</small></span></label><label><input type="radio" name="creation-mode" value="self" checked><span><strong>讲解文案与提词器</strong><small>编辑文案、下载 TXT/SRT、提词录屏</small></span></label><label><input type="radio" name="creation-mode" value="ai"><span><strong>AI 有声动画</strong><small>免费免 Key Edge-TTS 或 MiniMax</small></span></label></fieldset>
+  <section data-create="script-panel"><div class="creation-section-heading"><h3>讲解文案</h3><span data-create="save-state"></span></div><p>按确认内容整理，保留全部重点，不额外调用模型。你可以修改措辞、保存到本机、下载 TXT/SRT 或开启网页提词器照着录。</p><label class="visually-hidden" for="narration-text">可编辑的讲解文案</label><textarea id="narration-text" data-create="text" rows="12" maxlength="60000"></textarea><div class="creation-script-actions"><button data-create="save" class="button secondary" type="button" disabled>保存文案</button><button data-create="download-text" class="button primary" type="button" disabled>下载讲解文案 TXT ↓</button><a data-create="download-srt" class="button secondary" download>下载字幕 SRT ↓</a><button data-create="teleprompter-toggle" class="button secondary" type="button">网页提词器</button><span data-create="characters"></span></div>
+  <div data-create="teleprompter-panel" hidden style="margin-top:12px;border-radius:12px;background:#111c17;color:#f5f9f2;padding:14px;">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px;font-size:13px;">
+      <button data-create="tp-play" class="button primary" type="button">开始滚动</button>
+      <button data-create="tp-reset" class="button secondary" type="button">回到顶部</button>
+      <label style="display:flex;align-items:center;gap:4px;">速度 <input data-create="tp-speed" type="range" min="15" max="120" value="42"></label>
+      <label style="display:flex;align-items:center;gap:4px;">字号 <input data-create="tp-size" type="range" min="20" max="44" value="28"></label>
+      <label style="display:flex;align-items:center;gap:4px;"><input data-create="tp-mirror" type="checkbox"> 镜像翻转</label>
+    </div>
+    <div data-create="tp-viewport" style="height:240px;overflow-y:auto;padding:24px 16px;border-radius:8px;background:#0a120f;line-height:1.8;font-size:28px;white-space:pre-wrap;"></div>
+  </div>
+  <p class="creation-help">文案修改只保存在这里，不改确认稿、字幕或动画时长。需要内容一致时，请返回编辑正文并重新确认。</p></section>
+  <section data-create="ai-panel" class="creation-ai" hidden>
+    <h3>免费免 Key · 自动生成有声动画（Edge-TTS）</h3>
+    <p data-create="voiced-notice">基于确认内容自动合成中文配音与同步字幕，直接导出带声轨的 720p 有声思维导图 MP4。</p>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0;">
+      <label style="display:grid;gap:4px;font-size:13px;">中文音色
+        <select data-create="voiced-voice">
+          <option value="zh-CN-YunxiNeural">云希 · 温润男声（免费免 Key）</option>
+          <option value="zh-CN-XiaoxiaoNeural">晓晓 · 自然女声（免费免 Key）</option>
+          <option value="zh-CN-YunjianNeural">云健 · 沉稳解说（免费免 Key）</option>
+          <option value="zh-CN-XiaoyiNeural">晓伊 · 亲切女声（免费免 Key）</option>
+        </select>
+      </label>
+      <label style="display:grid;gap:4px;font-size:13px;">语速
+        <select data-create="voiced-speed">
+          <option value="0.9">0.9x（偏慢）</option>
+          <option value="1" selected>1.0x（正常）</option>
+          <option value="1.1">1.1x（稍快）</option>
+          <option value="1.2">1.2x（紧凑）</option>
+        </select>
+      </label>
+      <button data-create="voiced-generate" class="button primary" type="button" disabled>生成有声动画 MP4</button>
+      <button data-create="voiced-redo" class="button secondary" type="button" hidden>重新生成</button>
+    </div>
+    <div data-create="voiced-progress" class="creation-progress" hidden><p data-create="voiced-phase" role="status"></p><progress data-create="voiced-frames" value="0" max="1" aria-label="有声动画绘制帧进度"></progress><span data-create="voiced-frame-count"></span></div>
+    <div data-create="voiced-result" hidden><video data-create="voiced-player" controls playsinline preload="metadata" aria-label="有声思维导图动画"></video><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;"><a data-create="voiced-download" class="button primary" download>下载有声动画 MP4 ↓</a><a data-create="voiced-download-srt" class="button secondary" download>下载语音同步字幕 SRT ↓</a></div></div>
+    <hr style="margin:16px 0;border:none;border-top:1px solid rgba(0,0,0,.1);">
+    <h4>或使用 MiniMax 商用配音试听</h4>
+    <p>先在设置页保存 MiniMax Key、音色和语速，明确确认费用后可生成短句试听。</p>
+    <a href="/zhiframe/settings" class="button secondary">打开模型与配音设置 →</a>
+  </section>
   <section data-create="export-panel" class="creation-export"><h3>导出无配音动画</h3><p>基于确认内容，按顺序展开思维导图，带字幕，无需配音 Key。需本机安装视频组件，暂不支持主题分组版。</p><button data-create="generate" class="button primary" type="button" disabled>正在检查导出条件…</button><button data-create="redo" class="button secondary" type="button" hidden>重新导出</button><div data-create="progress" class="creation-progress" hidden><p data-create="phase" role="status"></p><progress data-create="frames" value="0" max="1" aria-label="无配音动画实际帧进度"></progress><span data-create="frame-count"></span></div><div data-create="result" hidden><video data-create="player" controls playsinline preload="metadata" aria-label="无配音思维导图动画"></video><a data-create="download-video" class="button primary" download>下载无配音动画 MP4 ↓</a></div></section></dialog>
   <script type="module" src="/zhiframe/static/app.js"></script>
 </body>

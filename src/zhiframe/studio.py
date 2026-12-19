@@ -136,7 +136,7 @@ class StudioJobs:
                 **scoped,
                 "template": TEMPLATE, "duration": json.loads(row['snapshot_json'])['plan']['duration'],
                 "pipeline": json.loads(row['snapshot_json']).get('pipeline', 'legacy'),
-                "voice_label": '无配音' if snapshot.get('silent') else VOICES[row["voice"]]}
+                "voice_label": '无配音' if snapshot.get('silent') else snapshot.get('voice_label') or VOICES.get(row["voice"], row["voice"])}
 
     def get(self, job_id):
         with self.store.connection() as db:
@@ -163,10 +163,11 @@ class StudioJobs:
                        (job_id, key, snapshot["voice"], math.ceil(snapshot["plan"]["duration"] * 30), encoded(snapshot), timestamp, timestamp))
             return self.public(db.execute("SELECT * FROM studio_jobs WHERE id=?", (job_id,)).fetchone()), True
 
-    def update(self, job_id, phase, *, status="running", frames=None, error=None):
+    def update(self, job_id, phase, *, status="running", frames=None, frames_total=None, error=None):
         with self.store.connection(write=True) as db:
-            db.execute("""UPDATE studio_jobs SET status=?,phase=?,frames_done=COALESCE(?,frames_done),error=?,updated_at=?
-                          WHERE id=? AND status IN ('queued','running')""", (status, phase, frames, error, now(), job_id))
+            db.execute("""UPDATE studio_jobs SET status=?,phase=?,frames_done=COALESCE(?,frames_done),
+                          frames_total=COALESCE(?,frames_total),error=?,updated_at=?
+                          WHERE id=? AND status IN ('queued','running')""", (status, phase, frames, frames_total, error, now(), job_id))
 
     def recover(self):
         with self.store.connection(write=True) as db:

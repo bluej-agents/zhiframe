@@ -1,6 +1,27 @@
-"""Editable narration derived from confirmed wording, without a model call."""
+"""Editable narration and SRT subtitles derived from confirmed wording, without a model call."""
 from .errors import ProductError
 from .storage import now
+
+
+def _srt_timestamp(seconds: float) -> str:
+    ms = max(0, round(float(seconds) * 1000))
+    hours, rem = divmod(ms, 3_600_000)
+    minutes, rem = divmod(rem, 60_000)
+    secs, millis = divmod(rem, 1000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
+
+
+def render_srt(captions: list[dict]) -> str:
+    """Format timed caption cues as standard UTF-8 SubRip (.srt)."""
+    blocks = []
+    for idx, cue in enumerate(captions, 1):
+        text = " ".join(str(cue.get("text", "")).split())
+        if not text:
+            continue
+        start = _srt_timestamp(cue["start"])
+        end = _srt_timestamp(max(float(cue["end"]), float(cue["start"]) + 0.1))
+        blocks.append(f"{idx}\n{start} --> {end}\n{text}")
+    return ("\n\n".join(blocks) + "\n") if blocks else ""
 
 
 class NarrationStore:

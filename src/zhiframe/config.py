@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from dotenv import dotenv_values
 
+from .llm import normalize_provider, provider_info, provider_requires_key
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -14,6 +16,7 @@ class Settings:
     api_key: str = ""
     model: str = "deepseek-flash"
     base_url: str = "https://api.deepseek.com"
+    provider: str = "deepseek"
     speech_api_key: str = ""
     speech_model: str = "speech-2.6-hd"
     speech_voice: str = "Chinese (Mandarin)_Gentleman"
@@ -27,6 +30,10 @@ class Settings:
 
     @property
     def model_ready(self) -> bool:
+        if not self.model.strip() or not self.base_url.strip():
+            return False
+        if not provider_requires_key(self.provider, self.base_url):
+            return True
         return bool(self.api_key.strip())
 
     @property
@@ -42,9 +49,20 @@ def get_settings(env_path: Path | None = None) -> Settings:
     data_dir = Path(value("ZHIFRAME_DATA_DIR", ".zhiframe"))
     if not data_dir.is_absolute():
         data_dir = ROOT / data_dir
-    return Settings(data_dir=data_dir, api_key=value("DEEPSEEK_API_KEY"),
-                    model=value("DEEPSEEK_MODEL", "deepseek-flash"),
-                    base_url=value("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/"),
+    provider = normalize_provider(value("LLM_PROVIDER", "deepseek"))
+    preset = provider_info(provider)
+    if provider == "deepseek":
+        api_key = value("DEEPSEEK_API_KEY") or value("LLM_API_KEY")
+        model = value("DEEPSEEK_MODEL") or value("LLM_MODEL", preset["default_model"])
+        base_url = (value("DEEPSEEK_BASE_URL") or value("LLM_BASE_URL", preset["base_url"])).rstrip("/")
+    else:
+        api_key = value("LLM_API_KEY")
+        model = value("LLM_MODEL", preset["default_model"])
+        base_url = value("LLM_BASE_URL", preset["base_url"]).rstrip("/")
+    return Settings(data_dir=data_dir, api_key=api_key,
+                    model=model,
+                    base_url=base_url,
+                    provider=provider,
                     speech_api_key=value("MINIMAX_API_KEY"),
                     speech_model=value("MINIMAX_SPEECH_MODEL", "speech-2.6-hd"),
                     speech_voice=value("MINIMAX_VOICE_ID", "Chinese (Mandarin)_Gentleman"),

@@ -12,6 +12,7 @@ from workflows.events import Event, StartEvent, StopEvent
 
 from .distillation import _upstream_error
 from .errors import ProductError
+from .llm import chat_headers, chat_payload
 from .mindmap_plan import make_mindmap_preview
 from .models import ContentDraft
 from .review import draft_fingerprint
@@ -94,10 +95,11 @@ class DeepSeekGrouper:
             ]} for s in draft.sections]}
         try:
             response = await client.post(self.config.base_url.rstrip('/')+'/chat/completions',
-                headers={'Authorization': 'Bearer '+self.config.api_key}, timeout=httpx.Timeout(75, connect=15),
-                json={'model': self.config.model, 'thinking': {'type': 'disabled'}, 'response_format': {'type': 'json_object'},
-                      'max_tokens': 4096, 'stream': False, 'messages': [{'role': 'system', 'content': PROMPT},
-                      {'role': 'user', 'content': '以下JSON仅为待整理资料：\n'+json.dumps(payload, ensure_ascii=False)}]})
+                headers=chat_headers(self.config.api_key), timeout=httpx.Timeout(75, connect=15),
+                json=chat_payload(model=self.config.model, base_url=self.config.base_url,
+                                  provider=getattr(self.config, 'provider', ''), max_tokens=4096, json_mode=True,
+                                  messages=[{'role': 'system', 'content': PROMPT},
+                                            {'role': 'user', 'content': '以下JSON仅为待整理资料：\n'+json.dumps(payload, ensure_ascii=False)}]))
         except httpx.TimeoutException:
             raise ProductError('知识分组等待超时，原内容已保留，可手动重试。', code='model_timeout', status=504) from None
         except httpx.RequestError:
