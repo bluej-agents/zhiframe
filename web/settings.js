@@ -1,6 +1,9 @@
 const $=id=>document.getElementById(id);
 const DEFAULT_PROVIDERS={
   deepseek:{id:'deepseek',label:'DeepSeek',base_url:'https://api.deepseek.com',default_model:'deepseek-flash',requires_key:true,key_url:'https://platform.deepseek.com/api_keys',key_hint:'在 DeepSeek 开放平台创建 API Key。'},
+  qwen:{id:'qwen',label:'通义千问 (Qwen)',base_url:'https://dashscope.aliyuncs.com/compatible-mode/v1',default_model:'qwen-plus',requires_key:true,key_url:'https://bailian.console.aliyun.com/',key_hint:'在阿里云百炼控制台创建 API Key（OpenAI 兼容模式，支持 qwen-plus / qwen-max / qwen3 等）。'},
+  glm:{id:'glm',label:'智谱 GLM',base_url:'https://open.bigmodel.cn/api/paas/v4',default_model:'glm-4-flash',requires_key:true,key_url:'https://open.bigmodel.cn/',key_hint:'在智谱 AI 开放平台（BigModel）创建 API Key（支持 glm-4-flash / glm-4.5-air / glm-4-plus 等）。'},
+  kimi:{id:'kimi',label:'Kimi（月之暗面）',base_url:'https://api.moonshot.cn/v1',default_model:'kimi-k3',requires_key:true,key_url:'https://platform.moonshot.cn/',key_hint:'在 Moonshot 开放平台创建 API Key（支持 kimi-k3 / kimi-k3.1-pro 等当前可用模型）。'},
   openai:{id:'openai',label:'OpenAI (GPT)',base_url:'https://api.openai.com/v1',default_model:'gpt-4o-mini',requires_key:true,key_url:'https://platform.openai.com/api-keys',key_hint:'在 OpenAI Platform 创建 API Key。'},
   gemini:{id:'gemini',label:'Google Gemini',base_url:'https://generativelanguage.googleapis.com/v1beta/openai',default_model:'gemini-2.5-flash',requires_key:true,key_url:'https://aistudio.google.com/apikey',key_hint:'在 Google AI Studio 创建 API Key（通过 OpenAI 兼容接口调用）。'},
   ollama:{id:'ollama',label:'Ollama（本机模型）',base_url:'http://127.0.0.1:11434/v1',default_model:'qwen2.5:7b',requires_key:false,key_url:'',key_hint:'本机 Ollama 默认无需 API Key；请先在本机启动 Ollama 并拉取对应模型。'},

@@ -35,7 +35,7 @@ class SecretChange(BaseModel):
 class LocalSettingsRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     revision: str = Field(pattern=r'^[a-f0-9]{64}$')
-    llm_provider: Literal['deepseek', 'openai', 'gemini', 'ollama', 'custom'] | None = None
+    llm_provider: Literal['deepseek', 'qwen', 'glm', 'kimi', 'openai', 'gemini', 'ollama', 'custom'] | None = None
     llm_model: str = Field(min_length=1, max_length=100)
     llm_base_url: str | None = Field(default=None, max_length=300)
     llm_key: SecretChange = Field(default_factory=SecretChange)

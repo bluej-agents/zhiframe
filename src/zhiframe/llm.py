@@ -17,6 +17,36 @@ LLM_PROVIDERS: dict[str, dict[str, Any]] = {
         "key_url": "https://platform.deepseek.com/api_keys",
         "key_hint": "在 DeepSeek 开放平台创建 API Key。",
     },
+    "qwen": {
+        "id": "qwen",
+        "label": "通义千问 (Qwen)",
+        "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        "default_model": "qwen-plus",
+        "requires_key": True,
+        "supports_thinking_disable": False,
+        "key_url": "https://bailian.console.aliyun.com/",
+        "key_hint": "在阿里云百炼控制台创建 API Key（OpenAI 兼容模式，支持 qwen-plus / qwen-max / qwen3 等）。",
+    },
+    "glm": {
+        "id": "glm",
+        "label": "智谱 GLM",
+        "base_url": "https://open.bigmodel.cn/api/paas/v4",
+        "default_model": "glm-4-flash",
+        "requires_key": True,
+        "supports_thinking_disable": False,
+        "key_url": "https://open.bigmodel.cn/",
+        "key_hint": "在智谱 AI 开放平台（BigModel）创建 API Key（支持 glm-4-flash / glm-4.5-air / glm-4-plus 等）。",
+    },
+    "kimi": {
+        "id": "kimi",
+        "label": "Kimi（月之暗面）",
+        "base_url": "https://api.moonshot.cn/v1",
+        "default_model": "kimi-k3",
+        "requires_key": True,
+        "supports_thinking_disable": False,
+        "key_url": "https://platform.moonshot.cn/",
+        "key_hint": "在 Moonshot 开放平台创建 API Key（支持 kimi-k3 / kimi-k3.1-pro 等当前可用模型）。",
+    },
     "openai": {
         "id": "openai",
         "label": "OpenAI (GPT)",
@@ -124,6 +154,16 @@ def supports_thinking_disable(base_url: str, provider: str = "") -> bool:
     return host == "api.deepseek.com" or host.endswith(".deepseek.com")
 
 
+def supports_qwen_enable_thinking_false(base_url: str, provider: str = "") -> bool:
+    if provider and normalize_provider(provider) == "qwen":
+        return True
+    try:
+        host = (urlparse(base_url.strip()).hostname or "").lower()
+    except ValueError:
+        return False
+    return host == "dashscope.aliyuncs.com" or host == "dashscope-intl.aliyuncs.com"
+
+
 def chat_payload(
     *,
     model: str,
@@ -141,6 +181,8 @@ def chat_payload(
     }
     if supports_thinking_disable(base_url, provider):
         payload["thinking"] = {"type": "disabled"}
+    elif supports_qwen_enable_thinking_false(base_url, provider):
+        payload["enable_thinking"] = False
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
     return payload
