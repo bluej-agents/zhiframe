@@ -41,7 +41,7 @@ export function mountCompleteMindmap(root, plan) {
     node('path',{d:'M625 311h22l11 11v37h-33ZM647 311v12h11M633 335h17m-17 9h17m-17 9h12',stroke:'#d8ebc5',fill:'none','stroke-width':2.2}));
   label(centerNode,'资料主题',640,386,'middle',17,8,1);svg.append(centerNode);
   const caption=div('voiced-map-caption'),captionText=div('voiced-map-caption-text');caption.append(captionText);
-  const footer=div('voiced-map-footer'),phase=div('');footer.append(div('','bluej 制作'),phase,div('','AI 配音'));
+  const footer=div('voiced-map-footer'),phase=div('');footer.append(phase,div('','AI 配音'));
   film.append(svg,caption,footer);root.replaceChildren(film);
   const clamp=v=>Math.max(0,Math.min(1,v));
   function seek(value){

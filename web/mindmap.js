@@ -86,7 +86,7 @@ export function mountMindmap(root, plan) {
       }
     });
   });
-  const bottom = el('div', 'mindmap-bottom', 'bluej 制作');
+  const bottom = el('div', 'mindmap-bottom');
   const stageLabel = el('span', '', '从一个主题开始'); bottom.append(stageLabel);
   const time = el('div', 'mindmap-time', '15 秒 · 画面样片');
   film.append(top, stage, bottom, time); root.replaceChildren(film);

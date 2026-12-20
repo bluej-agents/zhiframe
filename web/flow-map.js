@@ -81,7 +81,7 @@ export function mountFlowMap(root, plan) {
   const caption = html('div', 'flow-caption');
   const progress = html('div', 'flow-progress');
   const indexLabel = html('div', 'flow-index');
-  film.append(top, heading, subtitle, map, caption, html('div', 'flow-credit', 'bluej 制作'), indexLabel, progress);
+  film.append(top, heading, subtitle, map, caption, indexLabel, progress);
   root.replaceChildren(film);
   function seek(seconds) {
     const t = Math.max(0, Math.min(seconds, plan.duration));

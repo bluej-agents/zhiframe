@@ -122,7 +122,7 @@ export function mountCompleteMindmap(root, plan) {
   const credits=node('g');svg.append(credits);
   ['资料来源','Google Codelabs','Vibe Code with Gemini','in Google AI Studio','教程第 3–5 节 · CC BY 4.0','经整理、提炼与中文改编','完整出处与改动说明见随附文件'].forEach((v,i)=>text(credits,900,220+i*34,v,i===0?23:16,i===0?'#d0e5ba':'#abc6ae',i===0?650:500));
   const caption=div('complete-caption');const captionText=div('complete-caption-text');caption.append(captionText);
-  const footer=div('complete-footer');footer.append(div('','bluej 制作'));const phase=div('');footer.append(phase);
+  const footer=div('complete-footer'),phase=div('');footer.append(phase);
   film.append(brand,title,scope,svg,caption,footer);root.replaceChildren(film);
   const clamp=v=>Math.max(0,Math.min(1,v)),ease=v=>1-(1-clamp(v))**3;
   function seek(seconds){
